@@ -9,4 +9,5 @@ export default () => ({
     database: process.env.DB_NAME,
     synchronize: true,
   },
+  jwtSecret: process.env.JWT_SECRET,
 });
