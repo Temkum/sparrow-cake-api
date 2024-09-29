@@ -1,5 +1,5 @@
 export default () => ({
-  port: process.env.DB_PORT || 3000,
+  port: process.env.PORT || 3000,
   database: {
     type: 'postgres',
     host: process.env.DB_HOST,
