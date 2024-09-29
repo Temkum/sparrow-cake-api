@@ -26,7 +26,7 @@ export class ProductsService {
     });
   }
 
-  async create(
+  async create1(
     productData: Partial<Product>,
     categoryId: number,
   ): Promise<Product> {
@@ -44,14 +44,25 @@ export class ProductsService {
     return this.productsRepository.save(product); // Save the product
   }
 
-  async update1(
-    id: number,
-    updateProductDto: UpdateProductDto,
-  ): Promise<Product> {
-    const product = await this.productsRepository.preload({
-      id,
-      ...updateProductDto,
+  async create(productData: {
+    product: Product;
+    categoryId: number;
+  }): Promise<Product> {
+    const { product, categoryId } = productData;
+
+    // Check if the category exists
+    const category = await this.categoriesRepository.findOneBy({
+      id: categoryId,
     });
+
+    if (!category) {
+      throw new NotFoundException(`Category with id ${categoryId} not found`);
+    }
+
+    // Assign the category to the product
+    product.category = category;
+
+    // Save the product with the assigned category
     return this.productsRepository.save(product);
   }
 
@@ -80,13 +91,15 @@ export class ProductsService {
         );
       }
 
+      // Update the product's category
       product.category = category; // Update category
     }
 
-    // Update the product fields
+    // Update the product fields (excluding category)
     Object.assign(product, updateProductDto);
 
-    return this.productsRepository.save(product); // Save updated product
+    // Save the updated product
+    return this.productsRepository.save(product);
   }
 
   async remove(id: number): Promise<void> {

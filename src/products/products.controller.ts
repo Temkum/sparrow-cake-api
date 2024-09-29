@@ -10,7 +10,6 @@ import {
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { CreateProductDto } from './dto/create-product.dto';
 
 @Controller('products')
 export class ProductsController {
@@ -27,9 +26,10 @@ export class ProductsController {
   }
 
   @Post()
-  create(@Body() createProductDto: CreateProductDto): Promise<Product> {
-    const { categoryId, ...productData } = createProductDto;
-    return this.productsService.create(productData, categoryId);
+  create(
+    @Body() productData: { product: Product; categoryId: number },
+  ): Promise<Product> {
+    return this.productsService.create(productData);
   }
 
   @Patch(':id')
