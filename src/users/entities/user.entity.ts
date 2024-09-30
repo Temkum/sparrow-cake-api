@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Review } from 'src/reviews/entities/review.entity';
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity()
 export class User {
@@ -16,4 +17,7 @@ export class User {
 
   @Column({ default: 'usr' })
   role: string; // 'admin' or 'user'
+
+  @OneToMany(() => Review, (review) => review.user)
+  reviews: Review[]; // A user can have many reviews
 }

@@ -13,23 +13,25 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: process.env.JWT_SECRET,
+      secretOrKey: process.env.JWT_SECRET, // Ensure you have JWT_SECRET in your .env
     });
   }
 
-  async validate(payload) {
+  // Payload validation logic for JWT tokens
+  async validate(payload: any) {
     const { id } = payload;
 
     const user = await this.usersRepository.findOne({
-      where: {
-        id: id,
-      },
+      where: { id },
     });
 
     if (!user) {
-      throw new UnauthorizedException('Login first to access this endpoint.');
+      throw new UnauthorizedException(
+        'You are not authorized to access this resource.',
+      );
     }
 
+    // Return the user object to attach it to the request
     return user;
   }
 }
