@@ -13,14 +13,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      secretOrKey: process.env.JWT_SECRET, // Ensure you have JWT_SECRET in your .env
+      secretOrKey: process.env.JWT_SECRET, // Ensure JWT_SECRET is set correctly in your .env
     });
   }
 
-  // Payload validation logic for JWT tokens
+  // Validate the JWT payload and fetch the user
   async validate(payload: any) {
     const { id } = payload;
 
+    // Find user by ID from the payload
     const user = await this.usersRepository.findOne({
       where: { id },
     });
@@ -31,7 +32,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       );
     }
 
-    // Return the user object to attach it to the request
+    // The user will be attached to the request object
     return user;
   }
 }

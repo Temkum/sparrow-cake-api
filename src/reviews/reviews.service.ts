@@ -1,30 +1,39 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Review } from './entities/review.entity';
 import { User } from 'src/users/entities/user.entity';
 import { Product } from 'src/products/entities/product.entity';
+import { CreateReviewDto } from './dto/create-review.dto';
 
 @Injectable()
 export class ReviewsService {
   constructor(
     @InjectRepository(Review)
     private reviewsRepository: Repository<Review>,
+
+    @InjectRepository(Product)
+    private readonly productsRepository: Repository<Product>,
   ) {}
 
-  // Create a new review
-  async createReview(
-    rating: number,
-    comment: string,
-    user: User,
-    product: Product,
-  ): Promise<Review> {
-    const review = this.reviewsRepository.create({
-      rating,
-      comment,
-      user,
-      product,
+  async createReview(createReviewDto: CreateReviewDto, user: User) {
+    // Find the product using the productId from the DTO
+    const product = await this.productsRepository.findOne({
+      where: { id: createReviewDto.productId },
     });
+
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+
+    // Create the review and associate the user and product
+    const review = this.reviewsRepository.create({
+      rating: createReviewDto.rating,
+      comment: createReviewDto.comment,
+      user, // Associate the review with the authenticated user
+      product, // Associate the review with the product
+    });
+
     return this.reviewsRepository.save(review);
   }
 
