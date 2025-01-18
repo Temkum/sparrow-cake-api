@@ -4,6 +4,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
+import * as bcrypt from 'bcrypt';
 
 @Injectable()
 export class UsersService {
@@ -39,11 +40,23 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('User not found');
     }
-    const updatedUser = await this.usersRepository.save({
-      ...user,
-      ...updateUserDto,
-    });
-    return updatedUser;
+
+    let updatedUser = user;
+    if (updateUserDto.password) {
+      const hashedPassword = await bcrypt.hash(updateUserDto.password, 10);
+      updatedUser = {
+        ...user,
+        ...updateUserDto,
+        password: hashedPassword,
+      };
+    } else {
+      updatedUser = {
+        ...user,
+        ...updateUserDto,
+      };
+    }
+
+    return await this.usersRepository.save(updatedUser);
   }
 
   async delete(id: number) {
