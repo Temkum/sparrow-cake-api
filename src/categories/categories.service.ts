@@ -1,26 +1,33 @@
 import { Injectable } from '@nestjs/common';
-import { CreateCategoryDto } from './dto/create-category.dto';
-import { UpdateCategoryDto } from './dto/update-category.dto';
+import { Category } from './entities/category.entity';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
 
 @Injectable()
 export class CategoriesService {
-  create(createCategoryDto: CreateCategoryDto) {
-    return 'This action adds a new category';
+  constructor(
+    @InjectRepository(Category)
+    private categoriesRepository: Repository<Category>,
+  ) {}
+
+  findAll(): Promise<Category[]> {
+    return this.categoriesRepository.find({ relations: ['products'] });
   }
 
-  findAll() {
-    return `This action returns all categories`;
+  findOne(id: number): Promise<Category> {
+    return this.categoriesRepository.findOneBy({ id });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} category`;
+  create(category: Category): Promise<Category> {
+    return this.categoriesRepository.save(category);
   }
 
-  update(id: number, updateCategoryDto: UpdateCategoryDto) {
-    return `This action updates a #${id} category`;
+  async update(id: number, category: Partial<Category>): Promise<Category> {
+    await this.categoriesRepository.update(id, category);
+    return this.categoriesRepository.findOneBy({ id });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} category`;
+  async remove(id: number): Promise<void> {
+    await this.categoriesRepository.delete(id);
   }
 }
