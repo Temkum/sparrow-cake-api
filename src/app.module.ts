@@ -9,12 +9,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsModule } from './products/products.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { FirebaseModule } from './firebase/firebase.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       load: [configuration],
       isGlobal: true,
+      envFilePath: '.env',
     }),
     UsersModule,
     AuthModule,
@@ -31,6 +33,7 @@ import { ReviewsModule } from './reviews/reviews.module';
     ProductsModule,
     CategoriesModule,
     ReviewsModule,
+    FirebaseModule,
   ],
   controllers: [AppController],
   providers: [AppService],
