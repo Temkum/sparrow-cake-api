@@ -26,7 +26,6 @@ export class ReviewsController {
     @Body() createReviewDto: CreateReviewDto,
     @Request() req: any,
   ) {
-    console.log('USER', req.user);
     const user = req.user; // The authenticated user
     return this.reviewsService.createReview(createReviewDto, user);
   }

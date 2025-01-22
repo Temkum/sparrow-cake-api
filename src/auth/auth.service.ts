@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from 'src/users/entities/user.entity';
+import { instanceToPlain } from 'class-transformer';
 
 @Injectable()
 export class AuthService {
@@ -15,7 +16,9 @@ export class AuthService {
     private jwtService: JwtService, // Inject JwtService correctly
   ) {}
 
-  async register(registerDto: RegisterDto): Promise<{ token: string }> {
+  async register(
+    registerDto: RegisterDto,
+  ): Promise<{ token: string; user: any }> {
     const { name, email, password } = registerDto;
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -30,13 +33,16 @@ export class AuthService {
     const payload = { id: user.id };
     const token = this.jwtService.sign(payload);
 
-    console.log('JWT_SECRET:', process.env.JWT_SECRET); // Debugging: Log the JWT secret
+    // Exclude the password field from the response
+    const userWithoutPassword = instanceToPlain(user);
+
     return {
       token,
+      user: userWithoutPassword,
     };
   }
 
-  async login(loginDto: LoginDto): Promise<{ token: string }> {
+  async login(loginDto: LoginDto): Promise<{ token: string; user: any }> {
     const { email, password } = loginDto;
 
     const user = await this.usersRepository.findOne({ where: { email } });
@@ -54,9 +60,12 @@ export class AuthService {
     const payload = { id: user.id };
     const token = this.jwtService.sign(payload);
 
-    console.log('JWT_SECRET Login:', process.env.JWT_SECRET); // Debugging: Log the JWT secret
+    // Exclude the password field from the response
+    const userWithoutPassword = instanceToPlain(user);
+
     return {
       token,
+      user: userWithoutPassword,
     };
   }
 }
