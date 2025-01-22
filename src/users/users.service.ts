@@ -5,12 +5,14 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import * as bcrypt from 'bcrypt';
+import { RolesService } from 'src/roles/roles.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private usersRepository: Repository<User>,
+    private rolesService: RolesService,
   ) {}
 
   async create(createUserDto: CreateUserDto) {
@@ -18,7 +20,7 @@ export class UsersService {
       name: createUserDto.name,
       email: createUserDto.email,
       password: createUserDto.password,
-      role: 'usr',
+      role: await this.rolesService.findOneByName('usr'),
     });
     return await this.usersRepository.save(newUser);
   }
@@ -57,6 +59,17 @@ export class UsersService {
     }
 
     return await this.usersRepository.save(updatedUser);
+  }
+
+  async assignRole(userId: number, roleName: string): Promise<User> {
+    const user = await this.usersRepository.findOne({ where: { id: userId } });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    const role = await this.rolesService.findOneByName(roleName);
+    user.role = role;
+    return this.usersRepository.save(user);
   }
 
   async delete(id: number) {

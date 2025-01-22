@@ -10,6 +10,7 @@ import { ProductsModule } from './products/products.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { FirebaseModule } from './firebase/firebase.module';
+import { RolesModule } from './roles/roles.module';
 
 @Module({
   imports: [
@@ -34,6 +35,7 @@ import { FirebaseModule } from './firebase/firebase.module';
     CategoriesModule,
     ReviewsModule,
     FirebaseModule,
+    RolesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
