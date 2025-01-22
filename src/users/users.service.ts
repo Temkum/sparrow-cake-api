@@ -16,12 +16,15 @@ export class UsersService {
   ) {}
 
   async create(createUserDto: CreateUserDto) {
+    const role = await this.rolesService.findOneByName('user');
+
     const newUser = this.usersRepository.create({
       name: createUserDto.name,
       email: createUserDto.email,
       password: createUserDto.password,
-      role: await this.rolesService.findOneByName('usr'),
+      role: 'user',
     });
+
     return await this.usersRepository.save(newUser);
   }
 
@@ -68,7 +71,7 @@ export class UsersService {
     }
 
     const role = await this.rolesService.findOneByName(roleName);
-    user.role = role;
+    user.role = role.name;
     return this.usersRepository.save(user);
   }
 

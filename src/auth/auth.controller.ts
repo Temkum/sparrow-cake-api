@@ -19,7 +19,7 @@ export class AuthController {
   ) {}
 
   @Post('/register')
-  signUp0(@Body() registerDto: RegisterDto): Promise<{ token: string }> {
+  signUp(@Body() registerDto: RegisterDto): Promise<{ token: string }> {
     return this.authService.register(registerDto);
   }
 
@@ -29,7 +29,7 @@ export class AuthController {
   }
 
   @Post('signup')
-  async signUp(@Body() body: { email: string; password: string }) {
+  async signUp0(@Body() body: { email: string; password: string }) {
     try {
       const { email, password } = body;
 

@@ -87,3 +87,27 @@ SELECT u.id, u.name, u.email, r.name AS role
 FROM users u
 LEFT JOIN roles r ON u.role_id = r.id;
 
+-- rename user table to users
+ALTER TABLE user RENAME TO users;
+
+-- drop database
+DROP DATABASE database_name;
+
+-- drop all tables
+DO $$ DECLARE
+    r RECORD;
+BEGIN
+    -- Disable triggers
+    EXECUTE 'ALTER TABLE ALL IN SCHEMA public DISABLE TRIGGER ALL';
+    
+    -- Drop all tables
+    FOR r IN (SELECT tablename FROM pg_tables WHERE schemaname = 'public') LOOP
+        EXECUTE 'DROP TABLE IF EXISTS ' || quote_ident(r.tablename) || ' CASCADE';
+    END LOOP;
+
+    -- Enable triggers
+    EXECUTE 'ALTER TABLE ALL IN SCHEMA public ENABLE TRIGGER ALL';
+END $$;
+
+
+

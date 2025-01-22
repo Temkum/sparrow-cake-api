@@ -7,6 +7,7 @@ import * as bcrypt from 'bcrypt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from 'src/users/entities/user.entity';
 import { instanceToPlain } from 'class-transformer';
+import { RolesService } from 'src/roles/roles.service';
 
 @Injectable()
 export class AuthService {
@@ -14,19 +15,23 @@ export class AuthService {
     @InjectRepository(User)
     private usersRepository: Repository<User>, // Inject the repository here
     private jwtService: JwtService, // Inject JwtService correctly
+    private rolesService: RolesService,
   ) {}
 
   async register(
     registerDto: RegisterDto,
   ): Promise<{ token: string; user: any }> {
     const { name, email, password } = registerDto;
+    // const role = await this.rolesService.findOneByName('usr');
+
+    // console.log('ROLE', role);
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = this.usersRepository.create({
       name,
       email,
       password: hashedPassword,
-      role: 'usr',
+      role: 'admin',
     });
 
     await this.usersRepository.save(user);

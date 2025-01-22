@@ -27,7 +27,7 @@ export class User {
 
   @ManyToOne(() => Role, (role) => role.users, { onDelete: 'SET NULL' })
   @JoinColumn({ name: 'role_id' })
-  role: Role;
+  role: string;
 
   @Column({ nullable: true })
   role_id: number;

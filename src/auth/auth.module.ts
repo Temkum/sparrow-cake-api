@@ -9,10 +9,12 @@ import { User } from 'src/users/entities/user.entity';
 import { FirebaseService } from 'src/firebase/firebase.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
+import { RolesModule } from 'src/roles/roles.module';
 
 @Module({
   imports: [
     UsersModule,
+    RolesModule,
     PassportModule.register({ defaultStrategy: 'jwt' }), // Register Passport with the JWT strategy
     JwtModule.registerAsync({
       imports: [ConfigModule],
