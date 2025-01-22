@@ -27,10 +27,12 @@ export class AuthService {
     });
 
     await this.usersRepository.save(user);
-    const payload = this.jwtService.sign({ id: user.id });
+    const payload = { id: user.id };
+    const token = this.jwtService.sign(payload);
 
+    console.log('JWT_SECRET:', process.env.JWT_SECRET); // Debugging: Log the JWT secret
     return {
-      token: payload,
+      token,
     };
   }
 
@@ -49,10 +51,12 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const payload = this.jwtService.sign({ id: user.id });
+    const payload = { id: user.id };
+    const token = this.jwtService.sign(payload);
 
+    console.log('JWT_SECRET Login:', process.env.JWT_SECRET); // Debugging: Log the JWT secret
     return {
-      token: payload,
+      token,
     };
   }
 }

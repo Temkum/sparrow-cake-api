@@ -9,9 +9,8 @@ import {
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 import { ProductsService } from '../products/products.service';
-import { AuthGuard } from 'src/auth/auth.guard';
-import { JwtStrategy } from 'src/auth/jwt.strategy';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { AuthGuard } from '@nestjs/passport';
 
 @Controller('reviews')
 export class ReviewsController {
@@ -21,10 +20,13 @@ export class ReviewsController {
   ) {}
 
   // Create a review for a specific product
-  @UseGuards(JwtStrategy) // Ensure only authenticated users can submit reviews
+  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can submit reviews
   @Post()
-  async createReview(@Body() createReviewDto: CreateReviewDto, @Request() req) {
-    console.log('user', req.user);
+  async createReview(
+    @Body() createReviewDto: CreateReviewDto,
+    @Request() req: any,
+  ) {
+    console.log('USER', req.user);
     const user = req.user; // The authenticated user
     return this.reviewsService.createReview(createReviewDto, user);
   }
@@ -39,5 +41,32 @@ export class ReviewsController {
   @Get()
   async getAllReviews() {
     return this.reviewsService.findAll();
+  }
+
+  // update review
+  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can update reviews
+  @Post(':id')
+  async updateReview(
+    @Param('id') id: number,
+    @Body() updateReviewDto: CreateReviewDto,
+  ) {
+    return this.reviewsService.updateReview(
+      id,
+      updateReviewDto.rating,
+      updateReviewDto.comment,
+    );
+  }
+
+  // Delete a review
+  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can delete reviews
+  @Post(':id/delete')
+  async deleteReview(@Param('id') id: number) {
+    return this.reviewsService.deleteReview(id);
+  }
+
+  // Get a review by ID
+  @Get(':id')
+  async getReviewById(@Param('id') id: number) {
+    return this.reviewsService.findOne(id);
   }
 }
