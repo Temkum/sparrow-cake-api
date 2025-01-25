@@ -2,19 +2,22 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
-import configuration from './config/configuration';
+import configuration from './config/database';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsModule } from './products/products.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { FirebaseModule } from './firebase/firebase.module';
+import { RolesModule } from './roles/roles.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       load: [configuration],
       isGlobal: true,
+      envFilePath: '.env',
     }),
     UsersModule,
     AuthModule,
@@ -31,6 +34,8 @@ import { ReviewsModule } from './reviews/reviews.module';
     ProductsModule,
     CategoriesModule,
     ReviewsModule,
+    FirebaseModule,
+    RolesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

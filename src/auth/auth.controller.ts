@@ -1,11 +1,22 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  HttpException,
+  HttpStatus,
+  Post,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { FirebaseService } from 'src/firebase/firebase.service';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private authService: AuthService) {}
+  constructor(
+    private authService: AuthService,
+    private firebaseService: FirebaseService,
+  ) {}
 
   @Post('/register')
   signUp(@Body() registerDto: RegisterDto): Promise<{ token: string }> {
@@ -15,5 +26,68 @@ export class AuthController {
   @Post('/login')
   login(@Body() loginDto: LoginDto): Promise<{ token: string }> {
     return this.authService.login(loginDto);
+  }
+
+  @Post('signup')
+  async signUp0(@Body() body: { email: string; password: string }) {
+    try {
+      const { email, password } = body;
+
+      if (!email || !password) {
+        throw new HttpException(
+          'Email and password are required',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      const user = await this.firebaseService.getAuth().createUser({
+        email,
+        password,
+      });
+
+      return { message: 'User created successfully', user };
+    } catch (error) {
+      console.error('Error creating user:', error);
+      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  @Post('signin')
+  async signIn(@Body('email') email: string) {
+    try {
+      // Verify email and password using Firebase Admin SDK
+      const userRecord = await this.firebaseService
+        .getAuth()
+        .getUserByEmail(email);
+
+      // Verify the password (this is a simplified example; Firebase handles password verification on the client side)
+      // In a real-world scenario, the client would handle the email/password login and send the ID token to the backend for verification.
+
+      // Generate a custom token for the user
+      const token = await this.firebaseService
+        .getAuth()
+        .createCustomToken(userRecord.uid);
+
+      return { token };
+    } catch (error) {
+      console.error(error);
+      throw new UnauthorizedException('Invalid email or password');
+    }
+  }
+
+  @Post('generate-custom-token')
+  async generateCustomToken(@Body('uid') uid: string) {
+    try {
+      const customToken = await this.firebaseService
+        .getAuth()
+        .createCustomToken(uid);
+      return { customToken };
+    } catch (error) {
+      console.error('Error generating custom token:', error);
+      throw new HttpException(
+        'Failed to generate custom token',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 }

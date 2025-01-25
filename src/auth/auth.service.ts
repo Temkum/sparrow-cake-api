@@ -6,6 +6,8 @@ import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from 'src/users/entities/user.entity';
+import { instanceToPlain } from 'class-transformer';
+import { RolesService } from 'src/roles/roles.service';
 
 @Injectable()
 export class AuthService {
@@ -13,28 +15,39 @@ export class AuthService {
     @InjectRepository(User)
     private usersRepository: Repository<User>, // Inject the repository here
     private jwtService: JwtService, // Inject JwtService correctly
+    private rolesService: RolesService,
   ) {}
 
-  async register(registerDto: RegisterDto): Promise<{ token: string }> {
+  async register(
+    registerDto: RegisterDto,
+  ): Promise<{ token: string; user: any }> {
     const { name, email, password } = registerDto;
+    // const role = await this.rolesService.findOneByName('usr');
+
+    // console.log('ROLE', role);
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = this.usersRepository.create({
       name,
       email,
       password: hashedPassword,
-      role: 'usr',
+      role: 'admin',
     });
 
     await this.usersRepository.save(user);
-    const payload = this.jwtService.sign({ id: user.id });
+    const payload = { id: user.id };
+    const token = this.jwtService.sign(payload);
+
+    // Exclude the password field from the response
+    const userWithoutPassword = instanceToPlain(user);
 
     return {
-      token: payload,
+      token,
+      user: userWithoutPassword,
     };
   }
 
-  async login(loginDto: LoginDto): Promise<{ token: string }> {
+  async login(loginDto: LoginDto): Promise<{ token: string; user: any }> {
     const { email, password } = loginDto;
 
     const user = await this.usersRepository.findOne({ where: { email } });
@@ -49,10 +62,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const payload = this.jwtService.sign({ id: user.id });
+    const payload = { id: user.id };
+    const token = this.jwtService.sign(payload);
+
+    // Exclude the password field from the response
+    const userWithoutPassword = instanceToPlain(user);
 
     return {
-      token: payload,
+      token,
+      user: userWithoutPassword,
     };
   }
 }
