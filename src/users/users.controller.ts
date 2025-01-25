@@ -37,11 +37,22 @@ export class UsersController {
   }
 
   @Patch(':id')
+  @UseGuards(AuthGuard('jwt'))
   async update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
     return this.usersService.updateById(+id, updateUserDto);
   }
 
+  @Post(':userId/assign-role')
+  @UseGuards(AuthGuard('jwt'))
+  async assignRole(
+    @Param('userId') userId: number,
+    @Body('roleName') roleName: string,
+  ): Promise<User> {
+    return this.usersService.assignRole(userId, roleName);
+  }
+
   @Delete(':id')
+  @UseGuards(AuthGuard('jwt'))
   async deleteUser(@Param('id') id: string) {
     return this.usersService.delete(Number(id));
   }

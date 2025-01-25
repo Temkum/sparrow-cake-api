@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
 import { User } from 'src/users/entities/user.entity';
 import { Product } from 'src/products/entities/product.entity';
 
@@ -14,6 +20,7 @@ export class Review {
   comment: string;
 
   @ManyToOne(() => User, (user) => user.reviews, { eager: true })
+  @JoinColumn({ name: 'userId' })
   user: User; // The user who submitted the review
 
   @ManyToOne(() => Product, (product) => product.reviews, { eager: true })

@@ -5,4 +5,6 @@ export class AppService {
   getHello(): string {
     return 'Finally. This is a project for Cakes by Sparrow!';
   }
+
+  constructor() {}
 }

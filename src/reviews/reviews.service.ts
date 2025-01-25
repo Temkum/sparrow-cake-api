@@ -26,6 +26,10 @@ export class ReviewsService {
       throw new NotFoundException('Product not found');
     }
 
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
     // Create the review and associate the user and product
     const review = this.reviewsRepository.create({
       rating: createReviewDto.rating,
@@ -60,6 +64,11 @@ export class ReviewsService {
     review.rating = rating;
     review.comment = comment;
     return this.reviewsRepository.save(review);
+  }
+
+  // Get a specific review
+  async findOne(id: number): Promise<Review> {
+    return this.reviewsRepository.findOne({ where: { id } });
   }
 
   // Delete a review
