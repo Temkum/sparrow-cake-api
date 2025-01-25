@@ -5,7 +5,7 @@ import { Review } from '../reviews/entities/review.entity';
 import { Category } from '../categories/entities/category.entity';
 import { Role } from '../roles/entities/role.entity';
 
-export const dataSource = new DataSource({
+export const PostgresDataSource = new DataSource({
   type: 'postgres',
   host: process.env.DB_HOST || 'localhost',
   port: parseInt(process.env.DB_PORT as string) || 5432,
