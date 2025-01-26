@@ -16,7 +16,9 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('/', app, document);
+  SwaggerModule.setup('/api-docs', app, document, {
+    jsonDocumentUrl: '/api-docs.json',
+  });
 
   await app.listen(5000);
 }
