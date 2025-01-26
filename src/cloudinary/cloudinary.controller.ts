@@ -1,6 +1,11 @@
 import {
+  Body,
   Controller,
+  Delete,
   FileTypeValidator,
+  HttpException,
+  HttpStatus,
+  Logger,
   MaxFileSizeValidator,
   ParseFilePipe,
   Post,
@@ -12,6 +17,7 @@ import {
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { AuthGuard } from '@nestjs/passport';
+import { RemoveImageDto } from './dto/remove-image.dto';
 
 @Controller('images')
 export class CloudinaryController {
@@ -51,8 +57,30 @@ export class CloudinaryController {
       );
       return { urls };
     } catch (error) {
-      console.error('Error uploading image:', error);
+      Logger.error('Error uploading image:', error);
       throw new Error('Failed to upload image');
+    }
+  }
+
+  // remove image
+  @Delete('remove')
+  @UseGuards(AuthGuard('jwt'))
+  async removeImage(@Body() removeImageDto: RemoveImageDto) {
+    const { publicId } = removeImageDto;
+
+    if (!publicId) {
+      throw new HttpException('publicId is required', HttpStatus.BAD_REQUEST);
+    }
+
+    try {
+      await this.cloudinaryService.deleteImage(publicId);
+      return { message: 'Image removed successfully' };
+    } catch (error) {
+      Logger.error('Error removing image:', error);
+      throw new HttpException(
+        'Failed to remove image',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
     }
   }
 }
