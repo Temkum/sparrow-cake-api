@@ -6,14 +6,24 @@ import {
   Patch,
   Param,
   Delete,
+  UploadedFiles,
+  UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { AuthGuard } from '@nestjs/passport';
 
 @Controller('products')
+@UseGuards(AuthGuard('jwt'))
 export class ProductsController {
-  constructor(private readonly productsService: ProductsService) {}
+  constructor(
+    private readonly productsService: ProductsService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
 
   @Get()
   findAll(): Promise<Product[]> {
@@ -26,10 +36,24 @@ export class ProductsController {
   }
 
   @Post()
-  create(
-    @Body() productData: { product: Product; categoryId: number },
+  @UseInterceptors(FilesInterceptor('images'))
+  async create(
+    @Body() productData: Partial<Product> & { categoryId: number },
+    @UploadedFiles() images?: Express.Multer.File[],
   ): Promise<Product> {
-    return this.productsService.create(productData);
+    if (images && images.length > 0) {
+      // Upload all images to Cloudinary
+      const uploadPromises = images.map((image) =>
+        this.cloudinaryService.uploadImage(image),
+      );
+      const imageUrls = await Promise.all(uploadPromises);
+
+      // Assign the image URLs to the DTO
+      productData.imageUrls = imageUrls;
+    }
+    console.log('first', productData);
+
+    return this.productsService.create(productData, productData.categoryId);
   }
 
   @Patch(':id')

@@ -25,10 +25,7 @@ export class CloudinaryService {
       {
         folder: 'cakes',
         public_id: publicId, // Set custom public_id
-        transformation: [
-          { width: 800, height: 600, crop: 'fill' },
-          { quality: 'auto' },
-        ],
+        transformation: [{ quality: 'auto' }],
       },
     );
     return result.secure_url;
@@ -43,10 +40,7 @@ export class CloudinaryService {
         {
           folder: 'cakes',
           public_id: publicId, // Set custom public_id
-          transformation: [
-            { width: 800, height: 600, crop: 'fill' },
-            { quality: 'auto' },
-          ],
+          transformation: [{ quality: 'auto' }],
         },
         (error, result) => {
           if (error) reject(error);
