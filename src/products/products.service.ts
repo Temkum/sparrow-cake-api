@@ -44,12 +44,10 @@ export class ProductsService {
     return this.productsRepository.save(product); // Save the product
   }
 
-  async create(productData: {
-    product: Product;
-    categoryId: number;
-  }): Promise<Product> {
-    const { product, categoryId } = productData;
-
+  async create(
+    product: Partial<Product>,
+    categoryId: number,
+  ): Promise<Product> {
     // Check if the category exists
     const category = await this.categoriesRepository.findOneBy({
       id: categoryId,

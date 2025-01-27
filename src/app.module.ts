@@ -11,6 +11,7 @@ import { CategoriesModule } from './categories/categories.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { FirebaseModule } from './firebase/firebase.module';
 import { RolesModule } from './roles/roles.module';
+import { CloudinaryModule } from './cloudinary/cloudinary.module';
 
 @Module({
   imports: [
@@ -28,7 +29,7 @@ import { RolesModule } from './roles/roles.module';
       username: process.env.DB_USER,
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
-      synchronize: true, // Ensure you use this carefully in production
+      synchronize: false, // set to false in production
       autoLoadEntities: true, // Automatically load entities, you can opt to be explicit
     }),
     ProductsModule,
@@ -36,6 +37,7 @@ import { RolesModule } from './roles/roles.module';
     ReviewsModule,
     FirebaseModule,
     RolesModule,
+    CloudinaryModule,
   ],
   controllers: [AppController],
   providers: [AppService],

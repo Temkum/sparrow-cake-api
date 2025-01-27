@@ -22,8 +22,8 @@ export class Product {
   @Column('decimal')
   price: number;
 
-  @Column()
-  imageUrl: string;
+  @Column('text', { array: true }) // Store multiple image URLs
+  imageUrls: string[];
 
   @Column({ default: true })
   isActive: boolean;
