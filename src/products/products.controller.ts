@@ -18,7 +18,6 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 
 @Controller('products')
-@UseGuards(AuthGuard('jwt'))
 export class ProductsController {
   constructor(
     private readonly productsService: ProductsService,
@@ -36,6 +35,7 @@ export class ProductsController {
   }
 
   @Post()
+  @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FilesInterceptor('images'))
   async create(
     @Body() productData: Partial<Product> & { categoryId: number },
@@ -57,6 +57,7 @@ export class ProductsController {
   }
 
   @Patch(':id')
+  @UseGuards(AuthGuard('jwt'))
   async update(
     @Param('id') id: number,
     @Body() updateProductDto: UpdateProductDto,
@@ -65,6 +66,7 @@ export class ProductsController {
   }
 
   @Delete(':id')
+  @UseGuards(AuthGuard('jwt'))
   remove(@Param('id') id: number): Promise<void> {
     return this.productsService.remove(id);
   }

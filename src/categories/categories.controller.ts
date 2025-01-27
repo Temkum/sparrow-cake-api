@@ -19,7 +19,6 @@ import { CreateCategoryDto } from './dto/create-category.dto';
 import { AuthGuard } from '@nestjs/passport';
 
 @Controller('categories')
-@UseGuards(AuthGuard('jwt'))
 export class CategoriesController {
   constructor(
     private readonly categoriesService: CategoriesService,
@@ -37,6 +36,7 @@ export class CategoriesController {
   }
 
   @Post()
+  @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FileInterceptor('image'))
   async create(
     @Body() category: CreateCategoryDto,
@@ -51,6 +51,7 @@ export class CategoriesController {
     return this.categoriesService.create(category);
   }
 
+  @UseGuards(AuthGuard('jwt'))
   @Patch(':id')
   update(
     @Param('id') id: string,
@@ -59,6 +60,7 @@ export class CategoriesController {
     return this.categoriesService.update(+id, updateCategoryDto);
   }
 
+  @UseGuards(AuthGuard('jwt'))
   @Delete(':id')
   remove(@Param('id') id: number): Promise<void> {
     return this.categoriesService.remove(id);
