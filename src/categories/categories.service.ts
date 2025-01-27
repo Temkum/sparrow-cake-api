@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Category } from './entities/category.entity';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
+import { CreateCategoryDto } from './dto/create-category.dto';
 
 @Injectable()
 export class CategoriesService {
@@ -18,8 +19,10 @@ export class CategoriesService {
     return this.categoriesRepository.findOneBy({ id });
   }
 
-  create(category: Category): Promise<Category> {
-    return this.categoriesRepository.save(category);
+  create(category: CreateCategoryDto): Promise<Category> {
+    category.slug = 'CBS-' + category.name.toLowerCase().replace(/ /g, '-');
+    const newCategory = this.categoriesRepository.create(category);
+    return this.categoriesRepository.save(newCategory);
   }
 
   async update(id: number, category: Partial<Category>): Promise<Category> {
