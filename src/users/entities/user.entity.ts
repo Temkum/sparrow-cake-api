@@ -1,6 +1,6 @@
 import { Exclude } from 'class-transformer';
-import { Review } from 'src/reviews/entities/review.entity';
-import { Role } from 'src/roles/entities/role.entity';
+import { Role } from '../../roles/entities/role.entity';
+import { Review } from '../../reviews/entities/review.entity';
 import {
   Column,
   Entity,

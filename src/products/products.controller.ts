@@ -13,7 +13,7 @@ import {
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
 import { UpdateProductDto } from './dto/update-product.dto';
-import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 

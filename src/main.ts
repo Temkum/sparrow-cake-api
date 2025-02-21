@@ -23,6 +23,8 @@ async function bootstrap() {
 
   app.useGlobalPipes(new ValidationPipe()); // Enable validation pipe
 
+  app.enableCors(); // Enable CORS
+
   await app.listen(5000);
 }
 

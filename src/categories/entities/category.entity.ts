@@ -1,4 +1,4 @@
-import { Product } from 'src/products/entities/product.entity';
+import { Product } from '../../products/entities/product.entity';
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity()
@@ -18,6 +18,16 @@ export class Category {
   @Column({ nullable: true })
   imageUrl?: string;
 
+  @Column({ default: true })
+  is_active?: boolean;
+
   @OneToMany(() => Product, (product) => product.category)
   products?: Product[];
+
+  // add updatedAt and createdAt columns
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  created_at: Date;
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  updated_at: Date;
 }

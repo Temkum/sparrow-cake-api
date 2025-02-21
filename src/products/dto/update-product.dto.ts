@@ -8,4 +8,5 @@ export class UpdateProductDto extends PartialType(CreateProductDto) {
   price: number;
   imageUrl: string;
   categoryId: number;
+  isActive?: boolean;
 }

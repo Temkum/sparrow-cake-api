@@ -1,5 +1,3 @@
-import { Category } from 'src/categories/entities/category.entity';
-import { Review } from 'src/reviews/entities/review.entity';
 import {
   Entity,
   Column,
@@ -7,6 +5,8 @@ import {
   ManyToOne,
   OneToMany,
 } from 'typeorm';
+import { Category } from '../../categories/entities/category.entity';
+import { Review } from '../../reviews/entities/review.entity';
 
 @Entity()
 export class Product {
