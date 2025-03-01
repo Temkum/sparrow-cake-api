@@ -10,7 +10,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-@Entity()
+@Entity('users')
 export class User {
   @PrimaryGeneratedColumn()
   id: number;
@@ -26,11 +26,11 @@ export class User {
   password: string;
 
   @ManyToOne(() => Role, (role) => role.users, { onDelete: 'SET NULL' })
-  @JoinColumn({ name: 'role_id' })
+  @JoinColumn({ name: 'role' })
   role: string;
 
-  @Column({ nullable: true })
-  role_id: number;
+  @Column({ default: true })
+  is_active: boolean;
 
   @OneToMany(() => Review, (review) => review.user)
   reviews: Review[]; // A user can have many reviews

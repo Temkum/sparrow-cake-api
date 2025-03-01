@@ -22,16 +22,15 @@ export class AuthService {
     registerDto: RegisterDto,
   ): Promise<{ token: string; user: any }> {
     const { name, email, password } = registerDto;
-    // const role = await this.rolesService.findOneByName('usr');
-
-    // console.log('ROLE', role);
+    const role = await this.rolesService.findOneByName('user');
 
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = this.usersRepository.create({
       name,
       email,
       password: hashedPassword,
-      role: 'admin',
+      is_active: true,
+      role: role.name,
     });
 
     await this.usersRepository.save(user);

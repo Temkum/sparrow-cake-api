@@ -3,4 +3,9 @@ export const jwtConstants = {
   expiresIn: process.env.JWT_EXPIRATION_TIME || '1d',
 };
 
-console.log('test', jwtConstants.secret);
+export enum Roles {
+  ADMIN = 'admin',
+  EDITOR = 'editor',
+  VIEWER = 'viewer',
+  USER = 'user',
+}

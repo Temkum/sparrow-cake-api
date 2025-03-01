@@ -12,6 +12,7 @@ import { ReviewsModule } from './reviews/reviews.module';
 import { FirebaseModule } from './firebase/firebase.module';
 import { RolesModule } from './roles/roles.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
+import { AdminController } from './admin/admin.controller';
 
 @Module({
   imports: [
@@ -39,7 +40,7 @@ import { CloudinaryModule } from './cloudinary/cloudinary.module';
     RolesModule,
     CloudinaryModule,
   ],
-  controllers: [AppController],
+  controllers: [AppController, AdminController],
   providers: [AppService],
 })
 export class AppModule {}

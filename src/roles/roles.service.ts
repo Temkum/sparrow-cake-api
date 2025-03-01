@@ -17,7 +17,8 @@ export class RolesService {
 
   async findOneByName(name: string): Promise<Role> {
     const role = await this.roleRepository.findOne({ where: { name } });
-    if (!role) {
+
+    if (!role.name) {
       throw new NotFoundException(`Role with name ${name} not found`);
     }
     return role;

@@ -1,3 +1,4 @@
+import { UsersService } from './../users/users.service';
 import {
   Body,
   Controller,
@@ -10,12 +11,15 @@ import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { FirebaseService } from '../firebase/firebase.service';
+import { JwtService } from '@nestjs/jwt';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private authService: AuthService,
     private firebaseService: FirebaseService,
+    private jwtService: JwtService,
+    private usersService: UsersService,
   ) {}
 
   @Post('/register')
@@ -88,6 +92,27 @@ export class AuthController {
         'Failed to generate custom token',
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
+    }
+  }
+
+  @Post('refresh-token')
+  async refreshToken(@Body('token') token: string) {
+    try {
+      // Verify the old token
+      const payload = await this.jwtService.verifyAsync(token);
+
+      // Fetch the user from the database
+      const user = await this.usersService.getById(payload.id);
+      if (!user) {
+        throw new HttpException('User not found', HttpStatus.UNAUTHORIZED);
+      }
+
+      // Generate a new token
+      const newToken = this.jwtService.sign({ id: user.id, role: user.role });
+      return { token: newToken };
+    } catch (error) {
+      console.error('Error refreshing token:', error);
+      throw new HttpException('Invalid token', HttpStatus.UNAUTHORIZED);
     }
   }
 }

@@ -22,6 +22,9 @@ export class Product {
   @Column('decimal')
   price: number;
 
+  @Column('int')
+  quantity: number;
+
   @Column('text', { array: true }) // Store multiple image URLs
   imageUrls: string[];
 
