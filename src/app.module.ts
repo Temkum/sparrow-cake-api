@@ -13,8 +13,6 @@ import { FirebaseModule } from './firebase/firebase.module';
 import { RolesModule } from './roles/roles.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { AdminController } from './admin/admin.controller';
-import { NeonDatabaseModule } from './neon-database/neon-database.module';
-
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -40,7 +38,6 @@ import { NeonDatabaseModule } from './neon-database/neon-database.module';
     FirebaseModule,
     RolesModule,
     CloudinaryModule,
-    NeonDatabaseModule,
   ],
   controllers: [AppController, AdminController],
   providers: [AppService],

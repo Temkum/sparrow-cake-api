@@ -90,7 +90,9 @@ export class AuthService {
 
     // Step 3: Check if the user is active
     if (!user.is_active) {
-      throw new UnauthorizedException('Account is inactive');
+      throw new UnauthorizedException(
+        'Account is inactive. Please contact admin.',
+      );
     }
 
     // Step 4: Generate JWT token
