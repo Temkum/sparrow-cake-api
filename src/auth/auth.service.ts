@@ -46,7 +46,7 @@ export class AuthService {
     };
   }
 
-  async login(loginDto: LoginDto): Promise<{ token: string; user: any }> {
+  async signin(loginDto: LoginDto): Promise<{ token: string; user: any }> {
     const { email, password } = loginDto;
 
     const user = await this.usersRepository.findOne({ where: { email } });
@@ -70,6 +70,45 @@ export class AuthService {
     return {
       token,
       user: userWithoutPassword,
+    };
+  }
+
+  async login(loginDto: LoginDto): Promise<{ token: string; user: any }> {
+    const { email, password } = loginDto;
+
+    // Step 1: Find the user by email
+    const user = await this.usersRepository.findOne({ where: { email } });
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    // Step 2: Validate the password
+    const isPasswordMatched = await bcrypt.compare(password, user.password);
+    if (!isPasswordMatched) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    // Step 3: Check if the user is active
+    if (!user.is_active) {
+      throw new UnauthorizedException('Account is inactive');
+    }
+
+    // Step 4: Generate JWT token
+    const payload = { id: user.id, role: user.role }; // Include role in the payload
+    const token = this.jwtService.sign(payload);
+
+    // Step 5: Prepare the user object for the response
+    const userResponse = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role, // Include the role
+      is_active: user.is_active, // Include the is_active status
+    };
+
+    return {
+      token,
+      user: userResponse, // Return the sanitized user object
     };
   }
 }
