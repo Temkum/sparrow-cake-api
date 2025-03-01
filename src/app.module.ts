@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigModule } from '@nestjs/config';
-import configuration from './config/database';
+import configuration from './config/database.config';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -13,6 +13,7 @@ import { FirebaseModule } from './firebase/firebase.module';
 import { RolesModule } from './roles/roles.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { AdminController } from './admin/admin.controller';
+import { NeonDatabaseModule } from './neon-database/neon-database.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { AdminController } from './admin/admin.controller';
     FirebaseModule,
     RolesModule,
     CloudinaryModule,
+    NeonDatabaseModule,
   ],
   controllers: [AppController, AdminController],
   providers: [AppService],
