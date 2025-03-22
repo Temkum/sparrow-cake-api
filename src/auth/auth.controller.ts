@@ -4,6 +4,7 @@ import {
   Controller,
   HttpException,
   HttpStatus,
+  Param,
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -114,5 +115,20 @@ export class AuthController {
       console.error('Error refreshing token:', error);
       throw new HttpException('Invalid token', HttpStatus.UNAUTHORIZED);
     }
+  }
+
+  @Post('forgot-password')
+  async requestPasswordReset(@Body('email') email: string) {
+    await this.authService.sendPasswordResetEmail(email);
+    return { message: 'Reset instructions sent to email' };
+  }
+
+  @Post('reset-password/:token')
+  async resetPassword(
+    @Param('token') token: string,
+    @Body('password') password: string,
+  ) {
+    await this.authService.resetPassword(token, password);
+    return { message: 'Password reset successful' };
   }
 }

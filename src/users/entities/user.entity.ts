@@ -34,4 +34,10 @@ export class User {
 
   @OneToMany(() => Review, (review) => review.user)
   reviews: Review[]; // A user can have many reviews
+
+  @Column({ nullable: true })
+  reset_token: string;
+
+  @Column()
+  reset_token_expires: Date;
 }
