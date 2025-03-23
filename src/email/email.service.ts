@@ -67,10 +67,12 @@ export class EmailService {
   async sendEmailWithApi(
     to: string,
     subject: string,
-    text: string,
-    html?: string,
+    data: any, // data to be used in the template
   ) {
-    const data = {
+    const templatePath = 'src/templates/password-reset.hbs'; // Path to your template
+    const html = this.compileTemplate(templatePath, data);
+
+    const mailData = {
       from: {
         email: 'no-reply@trial-r6ke4n1xwwygon12.mlsender.net',
         name: 'Nkoke Esther',
@@ -81,18 +83,17 @@ export class EmailService {
         },
       ],
       subject,
-      text,
       html,
     };
 
     try {
-      const response = await axios.post(this.mailerSendUrl, data, {
+      const response = await axios.post(this.mailerSendUrl, mailData, {
         headers: {
           Authorization: `Bearer ${this.apiToken}`,
           'Content-Type': 'application/json',
         },
       });
-      console.log('Email sent: ', response.data);
+      console.log('Email sent: ', response.config);
       return response.data;
     } catch (error) {
       console.error(

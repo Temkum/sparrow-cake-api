@@ -1,6 +1,11 @@
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -11,6 +16,7 @@ import { RolesService } from '../roles/roles.service';
 import { v4 as uuidv4 } from 'uuid';
 import { UsersService } from 'src/users/users.service';
 import { MailerService } from '@nestjs-modules/mailer';
+import { UpdateUserDto } from 'src/users/dto/update-user.dto';
 
 @Injectable()
 export class AuthService {
@@ -163,5 +169,34 @@ export class AuthService {
     user.reset_token = null;
     user.reset_token_expires = null;
     await this.usersService.updateUser(user.id, user);
+  }
+
+  async generatePasswordResetToken(email: string): Promise<string> {
+    const user = await this.usersService.findByEmail(email);
+    if (!user) {
+      throw new HttpException('User not found', HttpStatus.NOT_FOUND);
+    }
+
+    const token = this.jwtService.sign(
+      { id: user.id, email: user.email },
+      { expiresIn: '1h' },
+    );
+
+    // Create a new UpdateUserDto object with the required properties
+    const updateUserDto: UpdateUserDto = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      password: user.password,
+      role: user.role,
+      is_active: user.is_active,
+      reset_token: token,
+      reset_token_expires: new Date(Date.now() + 3600000), // 1 hour from now
+    };
+
+    // Update user with reset token
+    await this.usersService.updateUser(user.id, updateUserDto);
+
+    return token;
   }
 }

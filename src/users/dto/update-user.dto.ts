@@ -7,4 +7,7 @@ export class UpdateUserDto extends PartialType(CreateUserDto) {
   email: string;
   password: string;
   role: string;
+  is_active: boolean;
+  reset_token: string;
+  reset_token_expires: Date;
 }
