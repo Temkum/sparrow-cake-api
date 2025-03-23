@@ -9,6 +9,7 @@ export class EmailService {
   private transporter: nodemailer.Transporter;
   private readonly mailerSendUrl = 'https://api.mailersend.com/v1/email';
   private readonly apiToken = process.env.MAILERSEND_API_KEY || '';
+  private readonly senderEmail = process.env.MAILERSEND_FROM_EMAIL || '';
 
   constructor() {
     this.transporter = nodemailer.createTransport({
@@ -28,7 +29,7 @@ export class EmailService {
     const html = this.compileTemplate(templatePath, { resetUrl });
 
     const mailOptions = {
-      from: 'no-reply@trial-r6ke4n1xwwygon12.mlsender.net', // Use your test domain
+      from: 'cakesbysparrow@trial-r6ke4n1xwwygon12.mlsender.net', // Use your test domain
       to,
       subject,
       html,
@@ -36,7 +37,6 @@ export class EmailService {
 
     try {
       const info = await this.transporter.sendMail(mailOptions);
-      console.log('Email sent: ', info.messageId);
       return info;
     } catch (error) {
       console.error('Error sending email: ', error);
@@ -71,10 +71,11 @@ export class EmailService {
   ) {
     const templatePath = 'src/templates/password-reset.hbs'; // Path to your template
     const html = this.compileTemplate(templatePath, data);
+    console.log(this.senderEmail);
 
     const mailData = {
       from: {
-        email: 'no-reply@trial-r6ke4n1xwwygon12.mlsender.net',
+        email: this.senderEmail,
         name: 'Nkoke Esther',
       },
       to: [
@@ -93,7 +94,7 @@ export class EmailService {
           'Content-Type': 'application/json',
         },
       });
-      console.log('Email sent: ', response.config);
+
       return response.data;
     } catch (error) {
       console.error(

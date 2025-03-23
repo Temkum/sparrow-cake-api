@@ -174,7 +174,10 @@ export class AuthService {
   async generatePasswordResetToken(email: string): Promise<string> {
     const user = await this.usersService.findByEmail(email);
     if (!user) {
-      throw new HttpException('User not found', HttpStatus.NOT_FOUND);
+      throw new HttpException(
+        { message: 'We could not find an account with that email address.' },
+        HttpStatus.NOT_FOUND,
+      );
     }
 
     const token = this.jwtService.sign(

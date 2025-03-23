@@ -119,12 +119,6 @@ export class AuthController {
     }
   }
 
-  @Post('forgot-password0')
-  async requestPasswordReset(@Body('email') email: string) {
-    await this.authService.sendPasswordResetEmail(email);
-    return { message: 'Reset instructions sent to email' };
-  }
-
   @Post('forgot-password')
   async forgotPassword(@Body('email') email: string) {
     try {
@@ -138,7 +132,7 @@ export class AuthController {
       }
 
       // Create the reset URL
-      const resetUrl = `${process.env.CMS_URL}/reset-password?token=${token}`;
+      const resetUrl = `${process.env.CMS_URL}/reset-password/${token}`;
 
       // Send the email
       await this.emailService.sendEmailWithApi(email, 'Password Reset', {
@@ -148,10 +142,7 @@ export class AuthController {
       return { message: 'Password reset email sent' };
     } catch (error) {
       console.error('Error in forgot password:', error);
-      throw new HttpException(
-        'Failed to process password reset request',
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
 
