@@ -16,6 +16,9 @@ import { AdminController } from './admin/admin.controller';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { HandlebarsAdapter } from '@nestjs-modules/mailer/dist/adapters/handlebars.adapter';
 import { join } from 'path';
+import { EmailService } from './email/email.service';
+import { EmailController } from './email/email.controller';
+import { EmailModule } from './email/email.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -61,8 +64,9 @@ import { join } from 'path';
         },
       },
     }),
+    EmailModule,
   ],
-  controllers: [AppController, AdminController],
-  providers: [AppService],
+  controllers: [AppController, AdminController, EmailController],
+  providers: [AppService, EmailService],
 })
 export class AppModule {}

@@ -10,6 +10,7 @@ import { FirebaseService } from '../firebase/firebase.service';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { RolesModule } from '../roles/roles.module';
+import { EmailModule } from 'src/email/email.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { RolesModule } from '../roles/roles.module';
       inject: [ConfigService],
     }),
     TypeOrmModule.forFeature([User]),
+    EmailModule,
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, FirebaseService],

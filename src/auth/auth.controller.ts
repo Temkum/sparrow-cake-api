@@ -13,6 +13,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { FirebaseService } from '../firebase/firebase.service';
 import { JwtService } from '@nestjs/jwt';
+import { EmailService } from 'src/email/email.service';
 
 @Controller('auth')
 export class AuthController {
@@ -21,6 +22,7 @@ export class AuthController {
     private firebaseService: FirebaseService,
     private jwtService: JwtService,
     private usersService: UsersService,
+    private emailService: EmailService,
   ) {}
 
   @Post('/register')
@@ -117,10 +119,30 @@ export class AuthController {
     }
   }
 
-  @Post('forgot-password')
+  @Post('forgot-password0')
   async requestPasswordReset(@Body('email') email: string) {
     await this.authService.sendPasswordResetEmail(email);
     return { message: 'Reset instructions sent to email' };
+  }
+
+  @Post('forgot-password')
+  async forgotPassword(@Body('email') email: string) {
+    // Generate a password reset token
+    const token = this.authService.sendPasswordResetEmail(email);
+
+    // Create the reset URL
+    const resetUrl = `${process.env.CMS_URL}/reset-password?token=${token}`;
+
+    // Send the email
+    // await this.emailService.sendPasswordResetEmail(email, resetUrl);
+    await this.emailService.sendEmailWithApi(
+      'tikay86@gmail.com',
+      'Password Reset',
+      'REset this email',
+      'Reset this email',
+    );
+
+    return { message: 'Password reset email sent' };
   }
 
   @Post('reset-password/:token')
