@@ -25,3 +25,8 @@ SET role = 'user';
 -- change column from role_id to role
 ALTER TABLE users
     RENAME COLUMN role_id TO role;
+
+ALTER TABLE users
+ADD COLUMN reset_token VARCHAR(255),
+ADD COLUMN reset_token_expires TIMESTAMP WITH TIME ZONE;
+

@@ -4,6 +4,7 @@ import {
   Controller,
   HttpException,
   HttpStatus,
+  Param,
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -12,6 +13,7 @@ import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { FirebaseService } from '../firebase/firebase.service';
 import { JwtService } from '@nestjs/jwt';
+import { EmailService } from 'src/email/email.service';
 
 @Controller('auth')
 export class AuthController {
@@ -20,6 +22,7 @@ export class AuthController {
     private firebaseService: FirebaseService,
     private jwtService: JwtService,
     private usersService: UsersService,
+    private emailService: EmailService,
   ) {}
 
   @Post('/register')
@@ -114,5 +117,41 @@ export class AuthController {
       console.error('Error refreshing token:', error);
       throw new HttpException('Invalid token', HttpStatus.UNAUTHORIZED);
     }
+  }
+
+  @Post('forgot-password')
+  async forgotPassword(@Body('email') email: string) {
+    try {
+      // Generate a password reset token
+      const token = await this.authService.generatePasswordResetToken(email);
+      if (!token) {
+        throw new HttpException(
+          'Failed to generate reset token',
+          HttpStatus.INTERNAL_SERVER_ERROR,
+        );
+      }
+
+      // Create the reset URL
+      const resetUrl = `${process.env.CMS_URL}/reset-password/${token}`;
+
+      // Send the email
+      await this.emailService.sendEmailWithApi(email, 'Password Reset', {
+        resetUrl,
+      });
+
+      return { message: 'Password reset email sent' };
+    } catch (error) {
+      console.error('Error in forgot password:', error);
+      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  @Post('reset-password/:token')
+  async resetPassword(
+    @Param('token') token: string,
+    @Body('password') password: string,
+  ) {
+    await this.authService.resetPassword(token, password);
+    return { message: 'Password reset successful' };
   }
 }
