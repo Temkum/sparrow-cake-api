@@ -3,7 +3,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { Product } from './entities/product.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Category } from 'src/categories/entities/category.entity';
+import { Category } from '../categories/entities/category.entity';
 
 @Injectable()
 export class ProductsService {
@@ -44,12 +44,10 @@ export class ProductsService {
     return this.productsRepository.save(product); // Save the product
   }
 
-  async create(productData: {
-    product: Product;
-    categoryId: number;
-  }): Promise<Product> {
-    const { product, categoryId } = productData;
-
+  async create(
+    product: Partial<Product>,
+    categoryId: number,
+  ): Promise<Product> {
     // Check if the category exists
     const category = await this.categoriesRepository.findOneBy({
       id: categoryId,

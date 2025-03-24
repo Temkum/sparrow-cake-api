@@ -9,8 +9,9 @@ import { jwtConstants } from './constants'; // Ensure you define the JWT secret 
 import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from './decorators/public.decorator'; // Custom decorator to mark routes as public
+import { User } from 'src/users/entities/user.entity';
 interface AuthenticatedRequest extends Request {
-  user: any; // or User if you have a User interface
+  user: User;
 }
 
 @Injectable()
@@ -35,7 +36,7 @@ export class AuthGuard implements CanActivate {
     const token = this.extractTokenFromHeader(request);
 
     if (!token) {
-      console.error('Token missing in request'); // Debugging: Log missing token
+      console.error(`Token missing in request for route: ${request.url}`);
       throw new UnauthorizedException('Token missing');
     }
 
@@ -43,10 +44,17 @@ export class AuthGuard implements CanActivate {
       const payload = await this.jwtService.verifyAsync(token, {
         secret: jwtConstants.secret,
       });
-      console.log('Token payload:', payload); // Debugging: Log the payload
+
       request['user'] = payload; // Attach the payload to the request object
     } catch (error) {
-      console.error('Token validation failed:', error); // Debugging: Log token validation error
+      if (error.name === 'TokenExpiredError') {
+        console.error(`Token expired for route ${request.url}`);
+        throw new UnauthorizedException('Token expired');
+      }
+      console.error(
+        `Token validation failed for route ${request.url}:`,
+        error.message,
+      );
       throw new UnauthorizedException('Invalid token');
     }
 

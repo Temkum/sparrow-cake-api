@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateCategoryDto } from './create-category.dto';
-import { Product } from 'src/products/entities/product.entity';
+import { Product } from '../../products/entities/product.entity';
 
 export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {
   id: number;
@@ -8,4 +8,7 @@ export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {
   description?: string;
   imageUrl?: string;
   products?: Product[];
+  isActive?: boolean;
+  updatedAt?: Date;
+  createdAt?: Date;
 }

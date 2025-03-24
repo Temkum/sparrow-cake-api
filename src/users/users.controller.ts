@@ -39,7 +39,7 @@ export class UsersController {
   @Patch(':id')
   @UseGuards(AuthGuard('jwt'))
   async update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.usersService.updateById(+id, updateUserDto);
+    return this.usersService.updateUser(+id, updateUserDto);
   }
 
   @Post(':userId/assign-role')

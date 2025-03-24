@@ -1,11 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { Repository } from 'typeorm';
+import { Repository, MoreThan } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import * as bcrypt from 'bcrypt';
-import { RolesService } from 'src/roles/roles.service';
+import { RolesService } from '../roles/roles.service';
+import crypto from 'crypto';
 
 @Injectable()
 export class UsersService {
@@ -17,12 +18,14 @@ export class UsersService {
 
   async create(createUserDto: CreateUserDto) {
     const role = await this.rolesService.findOneByName('user');
+    console.log('service', role);
 
     const newUser = this.usersRepository.create({
       name: createUserDto.name,
       email: createUserDto.email,
       password: createUserDto.password,
-      role: 'user',
+      is_active: true,
+      role: role.name,
     });
 
     return await this.usersRepository.save(newUser);
@@ -40,7 +43,7 @@ export class UsersService {
     return user;
   }
 
-  async updateById(id: number, updateUserDto: UpdateUserDto) {
+  async updateUser(id: number, updateUserDto: UpdateUserDto) {
     const user = await this.usersRepository.findOne({ where: { id } });
     if (!user) {
       throw new NotFoundException('User not found');
@@ -87,5 +90,24 @@ export class UsersService {
 
   async findByEmail(email: string) {
     return await this.usersRepository.findOne({ where: { email } });
+  }
+
+  async findByResetToken(token: string) {
+    // Hash the token using SHA-256
+    const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
+
+    // Find the user with the matching hashed reset token
+    const user = await this.usersRepository.findOne({
+      where: {
+        reset_token: hashedToken,
+        reset_token_expires: MoreThan(new Date()), // Optional: Check token expiration
+      },
+    });
+
+    if (!user) {
+      throw new Error('Invalid or expired reset token');
+    }
+
+    return user;
   }
 }

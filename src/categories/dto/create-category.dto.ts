@@ -1,4 +1,4 @@
-import { Product } from 'src/products/entities/product.entity';
+import { Product } from '../../products/entities/product.entity';
 
 export class CreateCategoryDto {
   id: number;
@@ -7,4 +7,7 @@ export class CreateCategoryDto {
   imageUrl?: string;
   slug: string;
   products?: Product[];
+  isActive?: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
