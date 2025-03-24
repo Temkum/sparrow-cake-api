@@ -1,21 +1,28 @@
+import { UsersService } from './../users/users.service';
 import {
   Body,
   Controller,
   HttpException,
   HttpStatus,
+  Param,
   Post,
   UnauthorizedException,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
-import { FirebaseService } from 'src/firebase/firebase.service';
+import { FirebaseService } from '../firebase/firebase.service';
+import { JwtService } from '@nestjs/jwt';
+import { EmailService } from 'src/email/email.service';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private authService: AuthService,
     private firebaseService: FirebaseService,
+    private jwtService: JwtService,
+    private usersService: UsersService,
+    private emailService: EmailService,
   ) {}
 
   @Post('/register')
@@ -89,5 +96,62 @@ export class AuthController {
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
+  }
+
+  @Post('refresh-token')
+  async refreshToken(@Body('token') token: string) {
+    try {
+      // Verify the old token
+      const payload = await this.jwtService.verifyAsync(token);
+
+      // Fetch the user from the database
+      const user = await this.usersService.getById(payload.id);
+      if (!user) {
+        throw new HttpException('User not found', HttpStatus.UNAUTHORIZED);
+      }
+
+      // Generate a new token
+      const newToken = this.jwtService.sign({ id: user.id, role: user.role });
+      return { token: newToken };
+    } catch (error) {
+      console.error('Error refreshing token:', error);
+      throw new HttpException('Invalid token', HttpStatus.UNAUTHORIZED);
+    }
+  }
+
+  @Post('forgot-password')
+  async forgotPassword(@Body('email') email: string) {
+    try {
+      // Generate a password reset token
+      const token = await this.authService.generatePasswordResetToken(email);
+      if (!token) {
+        throw new HttpException(
+          'Failed to generate reset token',
+          HttpStatus.INTERNAL_SERVER_ERROR,
+        );
+      }
+
+      // Create the reset URL
+      const resetUrl = `${process.env.CMS_URL}/reset-password/${token}`;
+
+      // Send the email
+      await this.emailService.sendEmailWithApi(email, 'Password Reset', {
+        resetUrl,
+      });
+
+      return { message: 'Password reset email sent' };
+    } catch (error) {
+      console.error('Error in forgot password:', error);
+      throw new HttpException(error.message, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  @Post('reset-password/:token')
+  async resetPassword(
+    @Param('token') token: string,
+    @Body('password') password: string,
+  ) {
+    await this.authService.resetPassword(token, password);
+    return { message: 'Password reset successful' };
   }
 }

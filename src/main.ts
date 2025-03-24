@@ -2,6 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import * as dotenv from 'dotenv';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
   dotenv.config(); // Load environment variables from .env file
@@ -16,7 +17,13 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('/', app, document);
+  SwaggerModule.setup('/api-docs', app, document, {
+    jsonDocumentUrl: '/api-docs.json',
+  });
+
+  app.useGlobalPipes(new ValidationPipe()); // Enable validation pipe
+
+  app.enableCors(); // Enable CORS
 
   await app.listen(5000);
 }
