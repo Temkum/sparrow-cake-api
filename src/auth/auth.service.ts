@@ -22,11 +22,11 @@ import { UpdateUserDto } from 'src/users/dto/update-user.dto';
 export class AuthService {
   constructor(
     @InjectRepository(User)
-    private usersRepository: Repository<User>, // Inject the repository here
-    private jwtService: JwtService, // Inject JwtService correctly
-    private rolesService: RolesService,
+    private usersRepository: Repository<User>,
+    private jwtService: JwtService,
     private usersService: UsersService,
     private mailerService: MailerService,
+    private rolesService: RolesService,
   ) {}
 
   async register(
@@ -42,6 +42,13 @@ export class AuthService {
     if (existingUser) {
       throw new UnauthorizedException(
         'User with email already exists. Please use another!',
+      );
+    }
+
+    if (!name || !email || !password) {
+      throw new HttpException(
+        'Name, email, and password are required fields',
+        HttpStatus.BAD_REQUEST,
       );
     }
 
