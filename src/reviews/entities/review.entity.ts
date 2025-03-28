@@ -8,7 +8,7 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Product } from '../../products/entities/product.entity';
 
-@Entity()
+@Entity('reviews')
 export class Review {
   @PrimaryGeneratedColumn()
   id: number;
@@ -19,10 +19,37 @@ export class Review {
   @Column('text')
   comment: string;
 
+  @Column({ default: true })
+  display: boolean; // Indicates if the review should be displayed
+
+  @Column({ default: false })
+  is_reported: boolean; // Indicates if the review has been reported
+
+  @Column({ default: false })
+  is_approved: boolean; // Indicates if the review has been approved by an admin
+
+  @Column({ default: false })
+  is_rejected: boolean; // Indicates if the review has been rejected by an admin
+
+  @Column({ default: false })
+  is_edited: boolean; // Indicates if the review has been edited by the user
+
+  @Column({ default: false })
+  is_deleted: boolean; // Indicates if the review has been deleted by the user
+
   @ManyToOne(() => User, (user) => user.reviews, { eager: true })
   @JoinColumn({ name: 'userId' })
   user: User; // The user who submitted the review
 
   @ManyToOne(() => Product, (product) => product.reviews, { eager: true })
   product: Product; // The product being reviewed
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  created_at: Date;
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  updated_at: Date;
+  // Soft delete fields
+  @Column({ type: 'timestamp', nullable: true })
+  deleted_at: Date; // Nullable to allow for soft deletes
 }

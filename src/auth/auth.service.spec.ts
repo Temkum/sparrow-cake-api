@@ -79,7 +79,7 @@ describe('AuthService', () => {
       name: 'Test User',
       email: 'test@example.com',
       password: 'hashedPassword',
-      is_active: true,
+      isActive: true,
       role: 'user',
     };
 
@@ -101,7 +101,7 @@ describe('AuthService', () => {
         name: registerDto.name,
         email: registerDto.email,
         password: 'hashedPassword',
-        is_active: true,
+        isActive: true,
         role: 'user',
       });
       expect(mockUsersRepository.save).toHaveBeenCalledWith(mockUser);
@@ -110,7 +110,7 @@ describe('AuthService', () => {
       expect(result.user).toMatchObject({
         name: registerDto.name,
         email: registerDto.email,
-        is_active: true,
+        isActive: true,
         role: 'user',
       });
     });

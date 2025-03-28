@@ -20,7 +20,6 @@ export class CategoriesService {
   }
 
   create(category: CreateCategoryDto): Promise<Category> {
-    category.slug = category.name.toLowerCase().replace(/ /g, '-');
     const newCategory = this.categoriesRepository.create(category);
     return this.categoriesRepository.save(newCategory);
   }

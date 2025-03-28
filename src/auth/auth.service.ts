@@ -57,7 +57,7 @@ export class AuthService {
       name,
       email,
       password: hashedPassword,
-      is_active: true,
+      isActive: true,
       role: role.name,
     });
 
@@ -97,7 +97,7 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role,
-      is_active: user.is_active,
+      isActive: user.isActive,
     };
 
     return {
@@ -122,7 +122,7 @@ export class AuthService {
     }
 
     // Step 3: Check if the user is active
-    if (!user.is_active) {
+    if (!user.isActive) {
       throw new UnauthorizedException(
         'Account is inactive. Please contact admin.',
       );
@@ -138,7 +138,7 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role, // Include the role
-      is_active: user.is_active, // Include the is_active status
+      isActive: user.isActive, // Include the isActive status
     };
 
     return {
@@ -199,7 +199,7 @@ export class AuthService {
       email: user.email,
       password: user.password,
       role: user.role,
-      is_active: user.is_active,
+      isActive: user.isActive,
       reset_token: token,
       reset_token_expires: new Date(Date.now() + 3600000), // 1 hour from now
     };

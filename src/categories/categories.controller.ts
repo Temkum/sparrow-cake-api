@@ -10,6 +10,7 @@ import {
   UseInterceptors,
   UploadedFile,
   UseGuards,
+  Request,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { Category } from './entities/category.entity';
@@ -39,9 +40,11 @@ export class CategoriesController {
   @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FileInterceptor('image'))
   async create(
+    @Request() req: any,
     @Body() category: CreateCategoryDto,
     @UploadedFile() image?: Express.Multer.File,
   ): Promise<Category> {
+    console.log('User creating category:', req.body);
     if (image) {
       // Upload image to Cloudinary and get the URL
       const imageUrl = await this.CloudinaryService.uploadImage(image);
