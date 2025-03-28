@@ -11,8 +11,18 @@ export class CategoriesService {
     private categoriesRepository: Repository<Category>,
   ) {}
 
-  findAll(): Promise<Category[]> {
-    return this.categoriesRepository.find({ relations: ['products'] });
+  async findAll(
+    page: number = 1,
+    limit: number = 20,
+  ): Promise<{ data: Category[]; total: number }> {
+    const [data, total] = await this.categoriesRepository.findAndCount({
+      relations: ['products'],
+      order: { created_at: 'DESC' }, // Sort by latest creation date
+      skip: (page - 1) * limit, // Skip records for pagination
+      take: limit, // Limit the number of records returned
+    });
+
+    return { data, total };
   }
 
   findOne(id: number): Promise<Category> {
