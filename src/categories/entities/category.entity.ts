@@ -21,7 +21,10 @@ export class Category {
   @Column()
   isActive: boolean;
 
-  @OneToMany(() => Product, (product) => product.category)
+  @OneToMany(() => Product, (product) => product.category, {
+    eager: true,
+    onDelete: 'SET NULL',
+  })
   products?: Product[];
 
   // add updatedAt and createdAt columns

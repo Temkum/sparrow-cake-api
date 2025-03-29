@@ -66,11 +66,6 @@ export class CategoriesService {
   async removeMany(ids: number[]): Promise<void> {
     console.log('Removing categories with IDs:', ids);
 
-    // This was incorrect - findAndCount returns [entities, count]
-    // const categories = await this.categoriesRepository.findAndCount({
-    //   where: { id: In(ids) },
-    // });
-
     // Correct way to get just the categories
     const categories = await this.categoriesRepository.find({
       where: { id: In(ids) },
