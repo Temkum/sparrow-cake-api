@@ -77,7 +77,12 @@ export class CategoriesController {
 
   @UseGuards(AuthGuard('jwt'))
   @Delete(':id')
-  remove(@Param('id') id: number): Promise<void> {
+  remove0(@Param('id') id: number): Promise<void> {
     return this.categoriesService.remove(id);
+  }
+
+  @Delete()
+  remove(@Body() ids: number[]): Promise<void> {
+    return this.categoriesService.removeMany(ids);
   }
 }
