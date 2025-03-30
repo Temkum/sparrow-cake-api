@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Category } from './entities/category.entity';
-import { Repository, In } from 'typeorm';
+import { Repository, In, Like } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import { PaginatedCategoriesResult } from './dto/paginated-category-result.dto';
 
 @Injectable()
 export class CategoriesService {
@@ -25,6 +26,80 @@ export class CategoriesService {
     });
 
     return { data, total };
+  }
+
+  async findAllPaginated({
+    page = 1,
+    limit = 20,
+    sortBy = 'name',
+    sortOrder = 'ASC',
+    search,
+  }: {
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
+    search?: string;
+  }): Promise<PaginatedCategoriesResult> {
+    const skip = (page - 1) * limit;
+    const query = this.categoriesRepository.createQueryBuilder('category');
+
+    // Add search condition if search term exists
+    if (search) {
+      query.where(
+        '(LOWER(category.name) LIKE LOWER(:search) OR LOWER(category.description) LIKE LOWER(:search))',
+        { search: `%${search}%` },
+      );
+    }
+
+    // Add sorting
+    query.orderBy(`category.${sortBy}`, sortOrder);
+
+    // Get the total count
+    const total = await query.getCount();
+
+    // Add pagination
+    query.skip(skip).take(limit);
+
+    const categories = await query.getMany();
+
+    return {
+      data: categories,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // (alternative)
+  async findAllPaginatedAlternative({
+    page = 1,
+    limit = 10,
+    sortBy = 'name',
+    sortOrder = 'ASC',
+    search,
+  }) {
+    const skip = (page - 1) * limit;
+
+    const where = search
+      ? [{ name: Like(`%${search}%`) }, { description: Like(`%${search}%`) }]
+      : {};
+
+    const [categories, total] = await this.categoriesRepository.findAndCount({
+      where,
+      order: { [sortBy]: sortOrder },
+      skip,
+      take: limit,
+    });
+
+    return {
+      data: categories,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   findOne(id: number): Promise<Category> {
@@ -85,6 +160,60 @@ export class CategoriesService {
     }
 
     await this.categoriesRepository.delete(ids);
+  }
+
+  async searchCategories({
+    page = 1,
+    limit = 10,
+    sortBy = 'name',
+    sortOrder = 'ASC',
+    search,
+    isActive,
+  }: {
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
+    search?: string;
+    isActive?: boolean;
+  }) {
+    const query = this.categoriesRepository.createQueryBuilder('category');
+
+    // Text search using pg_trgm similarity
+    if (search) {
+      query
+        .where('category.name % :search', { search })
+        .orWhere('category.description % :search', { search })
+        .addSelect(
+          `similarity(category.name, :search) + similarity(category.description, :search)`,
+          'search_score',
+        )
+        .orderBy('search_score', 'DESC');
+    }
+
+    // Filter by active status
+    if (isActive !== undefined) {
+      query.andWhere('category.is_active = :isActive', { isActive });
+    }
+
+    // Sorting
+    if (sortBy) {
+      query.orderBy(`category.${sortBy}`, sortOrder);
+    }
+
+    // Pagination
+    const [items, total] = await query
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      data: items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   // Helper method to extract and delete Cloudinary images

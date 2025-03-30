@@ -19,6 +19,7 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { AuthGuard } from '@nestjs/passport';
+import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 
 @Controller('categories')
 export class CategoriesController {
@@ -28,11 +29,26 @@ export class CategoriesController {
   ) {}
 
   @Get()
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['ASC', 'DESC'] })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiOkResponse({ description: 'List of categories' })
   async findAll(
-    @Query('page') page: number = 1,
-    @Query('limit') limit: number = 20,
-  ): Promise<{ data: Category[]; total: number }> {
-    return this.categoriesService.findAll(page, limit);
+    @Query('page') page = 1,
+    @Query('limit') limit = 10,
+    @Query('sortBy') sortBy = 'name',
+    @Query('sortOrder') sortOrder: 'ASC' | 'DESC' = 'ASC',
+    @Query('search') search?: string,
+  ) {
+    return this.categoriesService.findAllPaginated({
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      search,
+    });
   }
 
   @Get(':id')
@@ -48,7 +64,6 @@ export class CategoriesController {
     @Body() category: CreateCategoryDto,
     @UploadedFile() image?: Express.Multer.File,
   ): Promise<Category> {
-    console.log('User creating category:', req.body);
     if (typeof category.isActive === 'string') {
       category.isActive = category.isActive === 'true' ? true : false;
     }
@@ -60,7 +75,7 @@ export class CategoriesController {
     if (image) {
       // Upload image to Cloudinary and get the URL
       const imageUrl = await this.CloudinaryService.uploadImage(image);
-      category.imageUrl = imageUrl; // Set the imageUrl in the DTO
+      category.imageUrl = imageUrl;
     }
 
     return this.categoriesService.create(category);
