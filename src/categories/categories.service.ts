@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Category } from './entities/category.entity';
 import { Repository, In, Like } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { PaginatedCategoriesResult } from './dto/paginated-category-result.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
 
 @Injectable()
 export class CategoriesService {
@@ -111,8 +112,63 @@ export class CategoriesService {
     return this.categoriesRepository.save(newCategory);
   }
 
-  async update(id: number, category: Partial<Category>): Promise<Category> {
-    await this.categoriesRepository.update(id, category);
+  async updateWithImageManagement(
+    id: number,
+    categoryData: UpdateCategoryDto,
+    image?: Express.Multer.File,
+  ): Promise<Category> {
+    const category = await this.categoriesRepository.findOneBy({ id });
+    if (!category) {
+      throw new NotFoundException(`Category with ID ${id} not found`);
+    }
+
+    // Handle image removal
+    if (categoryData.isImageDeleted === true) {
+      if (category.imageUrl) {
+        await this.deleteCloudinaryImage(category.imageUrl);
+      }
+      categoryData.imageUrl = null;
+    } else if (image) {
+      // Handle new image upload
+      if (category.imageUrl) {
+        await this.deleteCloudinaryImage(category.imageUrl);
+      }
+      const imageUrl = await this.cloudinaryService.uploadImage(image);
+      categoryData.imageUrl = imageUrl;
+    } else {
+      // No image changes - keep existing image
+      categoryData.imageUrl = category.imageUrl;
+    }
+
+    if (typeof categoryData.isActive === 'string') {
+      categoryData.isActive = categoryData.isActive === 'true' ? true : false;
+    }
+
+    return this.update(id, categoryData);
+  }
+
+  async update(id: number, updateCategoryDto: UpdateCategoryDto) {
+    const category = await this.categoriesRepository.findOneBy({ id });
+    if (!category) {
+      throw new NotFoundException(`Category with ID ${id} not found`);
+    }
+
+    // Only update fields that were actually provided
+    const updates: Partial<Category> = {};
+    if (updateCategoryDto.name !== undefined)
+      updates.name = updateCategoryDto.name;
+    if (updateCategoryDto.slug !== undefined)
+      updates.slug = updateCategoryDto.slug;
+    if (updateCategoryDto.description !== undefined)
+      updates.description = updateCategoryDto.description;
+    if (updateCategoryDto.isActive !== undefined)
+      updates.isActive = updateCategoryDto.isActive;
+    if (updateCategoryDto.imageUrl !== undefined)
+      updates.imageUrl = updateCategoryDto.imageUrl;
+
+    console.log('Update service data:', updates);
+
+    await this.categoriesRepository.update(id, updates);
     return this.categoriesRepository.findOneBy({ id });
   }
 

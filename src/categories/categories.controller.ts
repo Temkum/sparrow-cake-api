@@ -83,11 +83,26 @@ export class CategoriesController {
 
   @UseGuards(AuthGuard('jwt'))
   @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() updateCategoryDto: UpdateCategoryDto,
+  @UseInterceptors(FileInterceptor('image'))
+  async update(
+    @Param('id') id: number,
+    @Body() category: UpdateCategoryDto,
+    @UploadedFile() image?: Express.Multer.File,
   ) {
-    return this.categoriesService.update(+id, updateCategoryDto);
+    if (category.isImageDeleted === true) {
+      category.imageUrl = null;
+    }
+
+    if (typeof category.isImageDeleted === 'string') {
+      category.isImageDeleted =
+        category.isImageDeleted === 'true' ? true : false;
+    }
+
+    return this.categoriesService.updateWithImageManagement(
+      +id,
+      category,
+      image,
+    );
   }
 
   @UseGuards(AuthGuard('jwt'))
@@ -96,6 +111,7 @@ export class CategoriesController {
     return this.categoriesService.remove(id);
   }
 
+  @UseGuards(AuthGuard('jwt'))
   @Delete()
   remove(@Body() ids: number[]): Promise<void> {
     return this.categoriesService.removeMany(ids);

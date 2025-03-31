@@ -6,9 +6,10 @@ export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {
   id: number;
   name: string;
   description?: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   products?: Product[];
   isActive?: boolean;
-  updatedAt?: Date;
-  createdAt?: Date;
+  updated_at?: Date;
+  created_at?: Date;
+  isImageDeleted?: boolean;
 }
