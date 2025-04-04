@@ -11,5 +11,5 @@ export class UpdateCategoryDto extends PartialType(CreateCategoryDto) {
   isActive?: boolean;
   updated_at?: Date;
   created_at?: Date;
-  isImageDeleted?: boolean;
+  isImageDeleted?: string | boolean;
 }

@@ -28,6 +28,12 @@ export class CategoriesController {
     private readonly CloudinaryService: CloudinaryService,
   ) {}
 
+  @Get('all')
+  @ApiOkResponse({ description: 'List of all categories' })
+  async findAllCategories(): Promise<Category[]> {
+    return this.categoriesService.getAllCategories();
+  }
+
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -89,15 +95,6 @@ export class CategoriesController {
     @Body() category: UpdateCategoryDto,
     @UploadedFile() image?: Express.Multer.File,
   ) {
-    if (category.isImageDeleted === true) {
-      category.imageUrl = null;
-    }
-
-    if (typeof category.isImageDeleted === 'string') {
-      category.isImageDeleted =
-        category.isImageDeleted === 'true' ? true : false;
-    }
-
     return this.categoriesService.updateWithImageManagement(
       +id,
       category,

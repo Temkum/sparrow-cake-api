@@ -29,6 +29,13 @@ export class CategoriesService {
     return { data, total };
   }
 
+  // Alternative method to find all categories
+  getAllCategories(): Promise<Category[]> {
+    const categories = this.categoriesRepository.find();
+
+    return categories;
+  }
+
   async findAllPaginated({
     page = 1,
     limit = 20,
@@ -123,7 +130,10 @@ export class CategoriesService {
     }
 
     // Handle image removal
-    if (categoryData.isImageDeleted === true) {
+    if (
+      categoryData.isImageDeleted === 'true' ||
+      categoryData.isImageDeleted === true
+    ) {
       if (category.imageUrl) {
         await this.deleteCloudinaryImage(category.imageUrl);
       }
@@ -165,8 +175,6 @@ export class CategoriesService {
       updates.isActive = updateCategoryDto.isActive;
     if (updateCategoryDto.imageUrl !== undefined)
       updates.imageUrl = updateCategoryDto.imageUrl;
-
-    console.log('Update service data:', updates);
 
     await this.categoriesRepository.update(id, updates);
     return this.categoriesRepository.findOneBy({ id });
