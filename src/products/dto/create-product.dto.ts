@@ -3,6 +3,6 @@ export class CreateProductDto {
   description: string;
   price: number;
   imageUrls: string[];
-  isActive?: boolean;
+  isActive: boolean;
   categoryId: number;
 }

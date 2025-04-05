@@ -3,6 +3,7 @@ import { AppModule } from './app.module';
 import * as dotenv from 'dotenv';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
+import { urlencoded, json } from 'express';
 
 async function bootstrap() {
   dotenv.config(); // Load environment variables from .env file
@@ -24,6 +25,9 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe()); // Enable validation pipe
 
   app.enableCors(); // Enable CORS
+
+  app.use(json({ limit: '50mb' })); // increase the payload limit to 50mb
+  app.use(urlencoded({ limit: '50mb', extended: true }));
 
   await app.listen(5000);
 }

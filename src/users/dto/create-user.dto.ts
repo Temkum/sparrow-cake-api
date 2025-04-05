@@ -3,7 +3,7 @@ export class CreateUserDto {
   email: string;
   name: string;
   password: string;
-  is_active: boolean;
+  isActive: boolean;
   role: string;
   reviews: any[];
   createdAt: Date;

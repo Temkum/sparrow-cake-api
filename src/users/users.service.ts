@@ -24,7 +24,7 @@ export class UsersService {
       name: createUserDto.name,
       email: createUserDto.email,
       password: createUserDto.password,
-      is_active: true,
+      isActive: true,
       role: role.name,
     });
 

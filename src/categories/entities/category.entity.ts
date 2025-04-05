@@ -1,7 +1,7 @@
 import { Product } from '../../products/entities/product.entity';
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
-@Entity()
+@Entity('categories')
 export class Category {
   @PrimaryGeneratedColumn()
   id: number;
@@ -18,10 +18,13 @@ export class Category {
   @Column({ nullable: true })
   imageUrl?: string;
 
-  @Column({ default: true })
-  is_active?: boolean;
+  @Column()
+  isActive: boolean;
 
-  @OneToMany(() => Product, (product) => product.category)
+  @OneToMany(() => Product, (product) => product.category, {
+    eager: true,
+    onDelete: 'SET NULL',
+  })
   products?: Product[];
 
   // add updatedAt and createdAt columns
