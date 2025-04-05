@@ -1,18 +1,113 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { Category } from './entities/category.entity';
-import { Repository } from 'typeorm';
+import { Repository, In, Like } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CreateCategoryDto } from './dto/create-category.dto';
+import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import { PaginatedCategoriesResult } from './dto/paginated-category-result.dto';
+import { UpdateCategoryDto } from './dto/update-category.dto';
 
 @Injectable()
 export class CategoriesService {
   constructor(
     @InjectRepository(Category)
     private categoriesRepository: Repository<Category>,
+    private cloudinaryService: CloudinaryService,
   ) {}
 
-  findAll(): Promise<Category[]> {
-    return this.categoriesRepository.find({ relations: ['products'] });
+  async findAll(
+    page: number = 1,
+    limit: number = 20,
+  ): Promise<{ data: Category[]; total: number }> {
+    const [data, total] = await this.categoriesRepository.findAndCount({
+      relations: ['products'],
+      order: { created_at: 'DESC' }, // Sort by latest creation date
+      skip: (page - 1) * limit, // Skip records for pagination
+      take: limit, // Limit the number of records returned
+    });
+
+    return { data, total };
+  }
+
+  // Alternative method to find all categories
+  getAllCategories(): Promise<Category[]> {
+    const categories = this.categoriesRepository.find();
+
+    return categories;
+  }
+
+  async findAllPaginated({
+    page = 1,
+    limit = 20,
+    sortBy = 'name',
+    sortOrder = 'ASC',
+    search,
+  }: {
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
+    search?: string;
+  }): Promise<PaginatedCategoriesResult> {
+    const skip = (page - 1) * limit;
+    const query = this.categoriesRepository.createQueryBuilder('category');
+
+    // Add search condition if search term exists
+    if (search) {
+      query.where(
+        '(LOWER(category.name) LIKE LOWER(:search) OR LOWER(category.description) LIKE LOWER(:search))',
+        { search: `%${search}%` },
+      );
+    }
+
+    // Add sorting
+    query.orderBy(`category.${sortBy}`, sortOrder);
+
+    // Get the total count
+    const total = await query.getCount();
+
+    // Add pagination
+    query.skip(skip).take(limit);
+
+    const categories = await query.getMany();
+
+    return {
+      data: categories,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // (alternative)
+  async findAllPaginatedAlternative({
+    page = 1,
+    limit = 10,
+    sortBy = 'name',
+    sortOrder = 'ASC',
+    search,
+  }) {
+    const skip = (page - 1) * limit;
+
+    const where = search
+      ? [{ name: Like(`%${search}%`) }, { description: Like(`%${search}%`) }]
+      : {};
+
+    const [categories, total] = await this.categoriesRepository.findAndCount({
+      where,
+      order: { [sortBy]: sortOrder },
+      skip,
+      take: limit,
+    });
+
+    return {
+      data: categories,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
   }
 
   findOne(id: number): Promise<Category> {
@@ -20,17 +115,186 @@ export class CategoriesService {
   }
 
   create(category: CreateCategoryDto): Promise<Category> {
-    category.slug = category.name.toLowerCase().replace(/ /g, '-');
     const newCategory = this.categoriesRepository.create(category);
     return this.categoriesRepository.save(newCategory);
   }
 
-  async update(id: number, category: Partial<Category>): Promise<Category> {
-    await this.categoriesRepository.update(id, category);
+  async updateWithImageManagement(
+    id: number,
+    categoryData: UpdateCategoryDto,
+    image?: Express.Multer.File,
+  ): Promise<Category> {
+    const category = await this.categoriesRepository.findOneBy({ id });
+    if (!category) {
+      throw new NotFoundException(`Category with ID ${id} not found`);
+    }
+
+    // Handle image removal
+    if (
+      categoryData.isImageDeleted === 'true' ||
+      categoryData.isImageDeleted === true
+    ) {
+      if (category.imageUrl) {
+        await this.deleteCloudinaryImage(category.imageUrl);
+      }
+      categoryData.imageUrl = null;
+    } else if (image) {
+      // Handle new image upload
+      if (category.imageUrl) {
+        await this.deleteCloudinaryImage(category.imageUrl);
+      }
+      const imageUrl = await this.cloudinaryService.uploadImage(image);
+      categoryData.imageUrl = imageUrl;
+    } else {
+      // No image changes - keep existing image
+      categoryData.imageUrl = category.imageUrl;
+    }
+
+    if (typeof categoryData.isActive === 'string') {
+      categoryData.isActive = categoryData.isActive === 'true' ? true : false;
+    }
+
+    return this.update(id, categoryData);
+  }
+
+  async update(id: number, updateCategoryDto: UpdateCategoryDto) {
+    const category = await this.categoriesRepository.findOneBy({ id });
+    if (!category) {
+      throw new NotFoundException(`Category with ID ${id} not found`);
+    }
+
+    // Only update fields that were actually provided
+    const updates: Partial<Category> = {};
+    if (updateCategoryDto.name !== undefined)
+      updates.name = updateCategoryDto.name;
+    if (updateCategoryDto.slug !== undefined)
+      updates.slug = updateCategoryDto.slug;
+    if (updateCategoryDto.description !== undefined)
+      updates.description = updateCategoryDto.description;
+    if (updateCategoryDto.isActive !== undefined)
+      updates.isActive = updateCategoryDto.isActive;
+    if (updateCategoryDto.imageUrl !== undefined)
+      updates.imageUrl = updateCategoryDto.imageUrl;
+
+    await this.categoriesRepository.update(id, updates);
     return this.categoriesRepository.findOneBy({ id });
   }
 
   async remove(id: number): Promise<void> {
+    const category = await this.categoriesRepository.findOneBy({ id });
+
+    if (!category) {
+      throw new Error(`Category with id ${id} not found.`);
+    }
+
+    // Delete the image if it exists
+    if (category.imageUrl) {
+      try {
+        await this.deleteCloudinaryImage(category.imageUrl);
+      } catch (error) {
+        console.error(
+          `Failed to delete image for category ${id}:`,
+          error.message || error,
+        );
+      }
+    }
+
     await this.categoriesRepository.delete(id);
+  }
+
+  async removeMany(ids: number[]): Promise<void> {
+    console.log('Removing categories with IDs:', ids);
+
+    // Correct way to get just the categories
+    const categories = await this.categoriesRepository.find({
+      where: { id: In(ids) },
+    });
+
+    for (const category of categories) {
+      if (category.imageUrl) {
+        try {
+          await this.deleteCloudinaryImage(category.imageUrl);
+        } catch (error) {
+          console.error(
+            `Failed to delete image for category ${category.id}:`,
+            error.message || error,
+          );
+        }
+      }
+    }
+
+    await this.categoriesRepository.delete(ids);
+  }
+
+  async searchCategories({
+    page = 1,
+    limit = 10,
+    sortBy = 'name',
+    sortOrder = 'ASC',
+    search,
+    isActive,
+  }: {
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'ASC' | 'DESC';
+    search?: string;
+    isActive?: boolean;
+  }) {
+    const query = this.categoriesRepository.createQueryBuilder('category');
+
+    // Text search using pg_trgm similarity
+    if (search) {
+      query
+        .where('category.name % :search', { search })
+        .orWhere('category.description % :search', { search })
+        .addSelect(
+          `similarity(category.name, :search) + similarity(category.description, :search)`,
+          'search_score',
+        )
+        .orderBy('search_score', 'DESC');
+    }
+
+    // Filter by active status
+    if (isActive !== undefined) {
+      query.andWhere('category.is_active = :isActive', { isActive });
+    }
+
+    // Sorting
+    if (sortBy) {
+      query.orderBy(`category.${sortBy}`, sortOrder);
+    }
+
+    // Pagination
+    const [items, total] = await query
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      data: items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  // Helper method to extract and delete Cloudinary images
+  private async deleteCloudinaryImage(imageUrl: string): Promise<void> {
+    try {
+      // Extract public_id from Cloudinary URL
+      const publicId = this.cloudinaryService.extractPublicIdFromUrl(imageUrl);
+
+      if (publicId) {
+        await this.cloudinaryService.deleteImage(publicId);
+        console.log(`Successfully deleted image with publicId: ${publicId}`);
+      } else {
+        console.warn(`Could not extract public_id from URL: ${imageUrl}`);
+      }
+    } catch (error) {
+      console.error('Error deleting Cloudinary image:', error);
+      throw error;
+    }
   }
 }

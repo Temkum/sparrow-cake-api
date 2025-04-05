@@ -14,5 +14,14 @@ export const PostgresDataSource = new DataSource({
   database: process.env.DB_NAME || 'sparrow_cakes',
   entities: [User, Product, Review, Category, Role],
   migrations: [process.env.MIGRATIONS_DIR || 'src/database/migrations/*.ts'],
-  synchronize: process.env.SYNCHRONIZE === 'true' || false,
+  synchronize: false,
+  logging: true,
 });
+
+PostgresDataSource.initialize()
+  .then(() => {
+    console.log('Postgres Data Source has been initialized!');
+  })
+  .catch((err) => {
+    console.error('Error during Postgres Data Source initialization', err);
+  });

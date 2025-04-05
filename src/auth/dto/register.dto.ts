@@ -1,8 +1,6 @@
-import { Role } from '../../roles/entities/role.entity';
-
 export class RegisterDto {
-  email: string;
   name: string;
+  email: string;
   password: string;
-  role: Role;
+  role: string;
 }

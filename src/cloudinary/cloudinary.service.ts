@@ -6,6 +6,10 @@ import { Readable } from 'stream';
 export class CloudinaryService {
   // Helper function to generate a friendly public_id
   private generateFriendlyPublicId(file: Express.Multer.File): string {
+    if (!file || !file.originalname) {
+      throw new Error('File name is missing');
+    }
+
     const originalName = file.originalname.split('.')[0]; // Remove file extension
     const friendlyName = originalName
       .toLowerCase()
@@ -18,7 +22,16 @@ export class CloudinaryService {
 
   // Upload image with friendly name
   async uploadImage(file: Express.Multer.File): Promise<string> {
-    const publicId = this.generateFriendlyPublicId(file);
+    const publicId = file && this.generateFriendlyPublicId(file);
+
+    if (!publicId) {
+      throw new Error('Invalid file name');
+    }
+
+    // Check if the file is a valid image
+    if (!file || !file.buffer || !file.mimetype.startsWith('image/')) {
+      throw new Error('Invalid image file');
+    }
 
     const result = await cloudinary.uploader.upload(
       `data:${file.mimetype};base64,${file.buffer.toString('base64')}`,
@@ -58,6 +71,69 @@ export class CloudinaryService {
 
   // Delete image by public_id
   async deleteImage(publicId: string): Promise<void> {
-    await cloudinary.uploader.destroy(publicId);
+    console.log('Deleting image with publicId:', publicId);
+
+    // Check if the publicId already includes the folder prefix
+    const fullPublicId = publicId.includes('cakes/')
+      ? publicId
+      : `cakes/${publicId}`;
+
+    try {
+      const result = await cloudinary.uploader.destroy(fullPublicId);
+      if (result.result !== 'ok') {
+        if (result.result === 'not found') {
+          console.log(`Image with publicId: ${fullPublicId} not found.`);
+          // You might want to try without the folder as a fallback
+          if (publicId.includes('cakes/')) {
+            const withoutFolder = publicId.replace('cakes/', '');
+            console.log(
+              `Trying to delete without folder prefix: ${withoutFolder}`,
+            );
+            return this.deleteImage(withoutFolder);
+          }
+        } else {
+          console.error('Error deleting image:', result);
+          throw new Error(
+            `Failed to delete image with publicId: ${fullPublicId}. Error: ${result.error?.message}`,
+          );
+        }
+      } else {
+        console.info(
+          `Image with publicId: ${fullPublicId} deleted successfully.`,
+        );
+      }
+    } catch (error) {
+      console.error('Error deleting image:', error);
+      throw error;
+    }
+  }
+
+  // Delete image by URL
+  async deleteImageByUrl(url: string): Promise<void> {
+    const publicId = this.extractPublicIdFromUrl(url);
+    if (!publicId) {
+      throw new Error('Invalid Cloudinary URL: could not extract public_id');
+    }
+    return this.deleteImage(publicId);
+  }
+
+  // Extract public_id from Cloudinary URL
+  extractPublicIdFromUrl(url: string): string {
+    try {
+      // Example: https://res.cloudinary.com/cloud-name/image/upload/v1648293752/cakes/chocolate-cake-1648293752.jpg
+      const urlParts = url.split('/');
+
+      // Find the index of 'upload' in the URL
+      const uploadIndex = urlParts.findIndex((part) => part === 'upload');
+      if (uploadIndex === -1) return '';
+
+      // Get all parts after the version segment (which follows 'upload')
+      // Then join them and remove the file extension
+      const publicIdWithExt = urlParts.slice(uploadIndex + 2).join('/');
+      return publicIdWithExt.substring(0, publicIdWithExt.lastIndexOf('.'));
+    } catch (error) {
+      console.error('Error extracting public_id from URL:', error);
+      return '';
+    }
   }
 }

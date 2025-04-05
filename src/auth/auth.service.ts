@@ -22,11 +22,11 @@ import { UpdateUserDto } from 'src/users/dto/update-user.dto';
 export class AuthService {
   constructor(
     @InjectRepository(User)
-    private usersRepository: Repository<User>, // Inject the repository here
-    private jwtService: JwtService, // Inject JwtService correctly
-    private rolesService: RolesService,
+    private usersRepository: Repository<User>,
+    private jwtService: JwtService,
     private usersService: UsersService,
     private mailerService: MailerService,
+    private rolesService: RolesService,
   ) {}
 
   async register(
@@ -45,12 +45,19 @@ export class AuthService {
       );
     }
 
+    if (!name || !email || !password) {
+      throw new HttpException(
+        'Name, email, and password are required fields',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = this.usersRepository.create({
       name,
       email,
       password: hashedPassword,
-      is_active: true,
+      isActive: true,
       role: role.name,
     });
 
@@ -90,7 +97,7 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role,
-      is_active: user.is_active,
+      isActive: user.isActive,
     };
 
     return {
@@ -115,7 +122,7 @@ export class AuthService {
     }
 
     // Step 3: Check if the user is active
-    if (!user.is_active) {
+    if (!user.isActive) {
       throw new UnauthorizedException(
         'Account is inactive. Please contact admin.',
       );
@@ -131,7 +138,7 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role, // Include the role
-      is_active: user.is_active, // Include the is_active status
+      isActive: user.isActive, // Include the isActive status
     };
 
     return {
@@ -192,7 +199,7 @@ export class AuthService {
       email: user.email,
       password: user.password,
       role: user.role,
-      is_active: user.is_active,
+      isActive: user.isActive,
       reset_token: token,
       reset_token_expires: new Date(Date.now() + 3600000), // 1 hour from now
     };

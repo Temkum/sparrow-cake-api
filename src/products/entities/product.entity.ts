@@ -8,7 +8,7 @@ import {
 import { Category } from '../../categories/entities/category.entity';
 import { Review } from '../../reviews/entities/review.entity';
 
-@Entity()
+@Entity('products')
 export class Product {
   @PrimaryGeneratedColumn()
   id: number;

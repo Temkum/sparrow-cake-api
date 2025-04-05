@@ -30,7 +30,7 @@ export class User {
   role: string;
 
   @Column({ default: true })
-  is_active: boolean;
+  isActive: boolean;
 
   @OneToMany(() => Review, (review) => review.user)
   reviews: Review[]; // A user can have many reviews
