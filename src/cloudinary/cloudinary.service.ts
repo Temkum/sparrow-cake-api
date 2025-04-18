@@ -22,6 +22,7 @@ export class CloudinaryService {
 
   // Upload image with friendly name
   async uploadImage(file: Express.Multer.File): Promise<string> {
+    console.log('img', file);
     const publicId = file && this.generateFriendlyPublicId(file);
 
     if (!publicId) {

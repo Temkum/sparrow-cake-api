@@ -1,18 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { UpdateProductDto } from './dto/update-product.dto';
 import { Product } from './entities/product.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Category } from '../categories/entities/category.entity';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
-
-    @InjectRepository(Category)
-    private categoriesRepository: Repository<Category>,
   ) {}
 
   findAll(): Promise<Product[]> {
@@ -26,77 +21,32 @@ export class ProductsService {
     });
   }
 
-  async create1(
-    productData: Partial<Product>,
-    categoryId: number,
-  ): Promise<Product> {
-    const category = await this.categoriesRepository.findOneBy({
-      id: categoryId,
-    });
-
-    if (!category) {
-      throw new Error(`Category with id ${categoryId} not found`);
+  async create(productData: Partial<Product>): Promise<Product> {
+    // Ensure image_urls is always an array
+    if (!productData.image_urls) {
+      productData.image_urls = [];
     }
 
-    const product = this.productsRepository.create(productData); // Create the product instance
-    product.category = category; // Set the category
-
-    return this.productsRepository.save(product); // Save the product
-  }
-
-  async create(
-    product: Partial<Product>,
-    categoryId: number,
-  ): Promise<Product> {
-    // Check if the category exists
-    const category = await this.categoriesRepository.findOneBy({
-      id: categoryId,
-    });
-
-    if (!category) {
-      throw new NotFoundException(`Category with id ${categoryId} not found`);
-    }
-
-    // Assign the category to the product
-    product.category = category;
-
-    // Save the product with the assigned category
+    const product = this.productsRepository.create(productData);
     return this.productsRepository.save(product);
   }
 
-  async update(
-    id: number,
-    updateProductDto: UpdateProductDto,
-  ): Promise<Product> {
+  async update(id: number, updateData: Partial<Product>): Promise<Product> {
     const product = await this.productsRepository.findOne({
       where: { id },
-      relations: ['category'], // Load category if you need to check it
+      relations: ['categories'],
     });
 
     if (!product) {
       throw new NotFoundException(`Product with id ${id} not found`);
     }
 
-    // If categoryId is provided, update the category
-    if (updateProductDto.categoryId) {
-      const category = await this.categoriesRepository.findOneBy({
-        id: updateProductDto.categoryId,
-      });
-
-      if (!category) {
-        throw new NotFoundException(
-          `Category with id ${updateProductDto.categoryId} not found`,
-        );
-      }
-
-      // Update the product's category
-      product.category = category; // Update category
+    // Merge existing images with new ones
+    if (updateData.image_urls) {
+      updateData.image_urls = [...product.image_urls, ...updateData.image_urls];
     }
 
-    // Update the product fields (excluding category)
-    Object.assign(product, updateProductDto);
-
-    // Save the updated product
+    Object.assign(product, updateData);
     return this.productsRepository.save(product);
   }
 

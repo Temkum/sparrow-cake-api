@@ -29,6 +29,15 @@ async function bootstrap() {
   app.use(json({ limit: '50mb' })); // increase the payload limit to 50mb
   app.use(urlencoded({ limit: '50mb', extended: true }));
 
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true, // Automatically transform payloads
+      transformOptions: {
+        enableImplicitConversion: true, // Convert string numbers to numbers
+      },
+    }),
+  );
+
   await app.listen(5000);
 }
 

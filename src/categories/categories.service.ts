@@ -165,6 +165,7 @@ export class CategoriesService {
 
     // Only update fields that were actually provided
     const updates: Partial<Category> = {};
+
     if (updateCategoryDto.name !== undefined)
       updates.name = updateCategoryDto.name;
     if (updateCategoryDto.slug !== undefined)
@@ -175,6 +176,8 @@ export class CategoriesService {
       updates.isActive = updateCategoryDto.isActive;
     if (updateCategoryDto.imageUrl !== undefined)
       updates.imageUrl = updateCategoryDto.imageUrl;
+
+    updates.updated_at = new Date();
 
     await this.categoriesRepository.update(id, updates);
     return this.categoriesRepository.findOneBy({ id });
