@@ -4,6 +4,7 @@ import * as dotenv from 'dotenv';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
 import { urlencoded, json } from 'express';
+import { TypeORMExceptionFilter } from './filters/typeorm-exception.filter';
 
 async function bootstrap() {
   dotenv.config(); // Load environment variables from .env file
@@ -37,6 +38,8 @@ async function bootstrap() {
       },
     }),
   );
+
+  app.useGlobalFilters(new TypeORMExceptionFilter());
 
   await app.listen(5000);
 }

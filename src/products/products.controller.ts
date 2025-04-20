@@ -13,6 +13,7 @@ import {
   BadRequestException,
   InternalServerErrorException,
   NotFoundException,
+  Query,
 } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
@@ -22,6 +23,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { CreateProductDto } from './dto/create-product.dto';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
+import { ProductFilterDto } from './dto/product-filter.dto';
+import { ApiQuery, ApiResponse } from '@nestjs/swagger';
 
 @Controller('products')
 export class ProductsController {
@@ -34,8 +37,39 @@ export class ProductsController {
   ) {}
 
   @Get()
-  findAll(): Promise<Product[]> {
-    return this.productsService.findAll();
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'searchTerm', required: false, type: String })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortDirection', required: false, enum: ['ASC', 'DESC'] })
+  @ApiQuery({ name: 'isActive', required: false, type: Boolean })
+  @ApiResponse({ status: 200, description: 'Paginated list of products' })
+  async findAll(@Query() filter: ProductFilterDto) {
+    const parsedFilter = {
+      page: filter.page ?? 1,
+      limit: filter.limit ?? 10,
+      searchTerm: filter.searchTerm,
+      sortBy: filter.sortBy ?? 'updatedAt',
+      sortDirection: filter.sortDirection ?? 'DESC',
+      isActive: filter.isActive,
+    };
+    return this.productsService.findAllWithPagination(parsedFilter);
+  }
+
+  @Get('stats')
+  @ApiResponse({
+    status: 200,
+    description: 'Product statistics',
+    schema: {
+      example: {
+        totalProducts: 50,
+        activeProducts: 42,
+        averagePrice: 247.07,
+      },
+    },
+  })
+  async getStats() {
+    return this.productsService.getProductStats();
   }
 
   @Get(':id')
