@@ -60,7 +60,9 @@ export class Product {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   availability: Date;
 
-  @ManyToMany(() => Category)
+  @ManyToMany(() => Category, (category) => category.products, {
+    cascade: true,
+  })
   @JoinTable({
     name: 'product_categories',
     joinColumn: { name: 'product_id', referencedColumnName: 'id' },

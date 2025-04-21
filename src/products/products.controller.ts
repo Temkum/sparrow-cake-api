@@ -4,7 +4,6 @@ import {
   Get,
   Post,
   Body,
-  Patch,
   Param,
   Delete,
   UploadedFiles,
@@ -14,6 +13,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
   Query,
+  Put,
 } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
@@ -135,7 +135,7 @@ export class ProductsController {
     }
   }
 
-  @Patch(':id')
+  @Put(':id')
   @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FilesInterceptor('newImages'))
   async update(
@@ -144,59 +144,72 @@ export class ProductsController {
     @Body() rawData: any,
   ): Promise<Product> {
     try {
-      const product = await this.productsRepository.findOne({
-        where: { id },
-        relations: ['categories'],
-      });
+      const product = await this.productsService.findOne(id);
 
       if (!product) {
         throw new NotFoundException(`Product with id ${id} not found`);
       }
 
-      // Parse and convert incoming fields
-      const updateData: Partial<Product> = {
-        ...rawData,
-        categories: rawData.categories
-          ? JSON.parse(rawData.categories).map((id: string) => parseInt(id, 10))
-          : [],
-        price: rawData.price ? Number(rawData.price) : product.price,
-        discount: rawData.discount
-          ? Number(rawData.discount)
-          : product.discount,
-        cost_per_unit: rawData.costPerUnit
-          ? Number(rawData.costPerUnit)
-          : product.cost_per_unit,
-        quantity: rawData.quantity
-          ? Number(rawData.quantity)
-          : product.quantity,
-        is_active:
-          rawData.isActive !== undefined
-            ? rawData.isActive === 'true'
-            : product.is_active,
-        availability: rawData.availability
-          ? new Date(rawData.availability)
-          : product.availability,
-      };
+      // Handle categories
+      let categories = [];
+      if (rawData.categories) {
+        const categoryIds = JSON.parse(rawData.categories);
+        categories = await Promise.all(
+          categoryIds.map(async (catId: string) => {
+            const category = await this.categoryService.findOne(
+              parseInt(catId, 10),
+            );
+            if (!category) {
+              throw new BadRequestException(
+                `Category with ID ${catId} not found`,
+              );
+            }
+            return category;
+          }),
+        );
+      }
 
-      // Handle existing images
+      // Handle images
       const existingImages: string[] = rawData.existingImages
         ? JSON.parse(rawData.existingImages)
         : product.image_urls || [];
 
-      // Handle new uploaded images
       const uploadedImageUrls = newImages.length
         ? await Promise.all(
             newImages.map((image) => this.cloudinaryService.uploadImage(image)),
           )
         : [];
 
-      // Merge existing and new images
-      updateData.image_urls = [...existingImages, ...uploadedImageUrls];
+      const updateData: Partial<Product> = {
+        name: rawData.name,
+        slug: rawData.slug,
+        description: rawData.description,
+        quantity: rawData.quantity ? Number(rawData.quantity) : undefined,
+        price: rawData.price ? Number(rawData.price) : undefined,
+        discount: rawData.discount ? Number(rawData.discount) : undefined,
+        cost_per_unit: rawData.costPerUnit
+          ? Number(rawData.costPerUnit)
+          : undefined,
+        is_active:
+          rawData.isActive !== undefined
+            ? rawData.isActive === 'true'
+            : undefined,
+        availability: rawData.availability
+          ? new Date(rawData.availability)
+          : undefined,
+        categories: categories.length > 0 ? categories : undefined,
+        image_urls: [...existingImages, ...uploadedImageUrls],
+      };
 
-      Object.assign(product, updateData);
-      return this.productsRepository.save(product);
+      return this.productsService.update(id, updateData);
     } catch (error) {
       console.error('Error updating product:', error);
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
       throw new InternalServerErrorException('Failed to update product');
     }
   }

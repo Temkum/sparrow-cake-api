@@ -94,11 +94,18 @@ export class ProductsService {
     return this.productsRepository.find({ relations: ['categories'] });
   }
 
-  findOne(id: number): Promise<Product> {
-    return this.productsRepository.findOne({
-      where: { id },
-      relations: ['categories'],
-    });
+  async findOne(id: number): Promise<Product> {
+    const product = await this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .where('product.id = :id', { id })
+      .getOne();
+
+    if (!product) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
+    }
+
+    return product;
   }
 
   async create(productData: Partial<Product>): Promise<Product> {
@@ -112,21 +119,39 @@ export class ProductsService {
   }
 
   async update(id: number, updateData: Partial<Product>): Promise<Product> {
-    const product = await this.productsRepository.findOne({
-      where: { id },
-      relations: ['categories'],
-    });
+    const product = await this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .where('product.id = :id', { id })
+      .getOne();
 
     if (!product) {
       throw new NotFoundException(`Product with id ${id} not found`);
     }
 
-    // Merge existing images with new ones
+    // Handle image updates
     if (updateData.image_urls) {
-      updateData.image_urls = [...product.image_urls, ...updateData.image_urls];
+      updateData.image_urls = [
+        ...(product.image_urls || []),
+        ...updateData.image_urls,
+      ];
     }
 
-    Object.assign(product, updateData);
+    // Handle categories update
+    if (updateData.categories) {
+      // Clear existing relations
+      product.categories = [];
+      // Set new categories
+      product.categories = updateData.categories;
+    }
+
+    // Merge other updates
+    Object.assign(product, {
+      ...updateData,
+      categories: updateData.categories || product.categories,
+    });
+
+    // Save the updated product with its relations
     return this.productsRepository.save(product);
   }
 
