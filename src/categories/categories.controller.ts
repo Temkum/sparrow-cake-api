@@ -77,7 +77,6 @@ export class CategoriesController {
     }
 
     if (image) {
-      console.log('cat img', image);
       // Upload image to Cloudinary and get the URL
       const imageUrl = await this.CloudinaryService.uploadImage(image);
       category.imageUrl = imageUrl;

@@ -289,7 +289,6 @@ export class CategoriesService {
 
       if (publicId) {
         await this.cloudinaryService.deleteImage(publicId);
-        console.log(`Successfully deleted image with publicId: ${publicId}`);
       } else {
         console.warn(`Could not extract public_id from URL: ${imageUrl}`);
       }

@@ -13,7 +13,7 @@ export class FirebaseService {
           serviceAccount as admin.ServiceAccount,
         ),
       });
-      console.log('Firebase initialized successfully.');
+      console.info('Firebase initialized successfully.');
     }
     this.firestore = admin.firestore();
   }
