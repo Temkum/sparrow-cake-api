@@ -1,106 +1,201 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { UpdateProductDto } from './dto/update-product.dto';
+import {
+  forwardRef,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Product } from './entities/product.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Category } from '../categories/entities/category.entity';
+import { In, Like, Repository } from 'typeorm';
+import { ProductFilterDto } from './dto/product-filter.dto';
+import { PaginatedProductsResponse } from './dto/product-response.dto';
+import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
-
-    @InjectRepository(Category)
-    private categoriesRepository: Repository<Category>,
+    @Inject(forwardRef(() => CloudinaryService))
+    private cloudinaryService: CloudinaryService,
   ) {}
 
+  async findAllWithPagination(
+    filter: ProductFilterDto,
+  ): Promise<PaginatedProductsResponse> {
+    const {
+      page = 1,
+      limit = 10,
+      searchTerm,
+      sortBy = 'updated_at',
+      sortDirection = 'DESC',
+    } = filter;
+
+    // Ensure sortDirection is either ASC or DESC
+    const validatedSortDirection = sortDirection === 'ASC' ? 'ASC' : 'DESC';
+
+    const allowedSortColumns = {
+      updated_at: 'product.updated_at',
+      created_at: 'product.created_at',
+      name: 'product.name',
+      price: 'product.price',
+      is_active: 'product.is_active',
+    };
+
+    const sortColumn = allowedSortColumns[sortBy] || 'product.updated_at';
+
+    const query = this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories');
+
+    if (searchTerm) {
+      query.where([
+        { name: Like(`%${searchTerm}%`) },
+        { description: Like(`%${searchTerm}%`) },
+      ]);
+    }
+
+    // Add more filter conditions as needed
+    if (filter.isActive !== undefined) {
+      query.andWhere('product.is_active = :isActive', {
+        isActive: filter.isActive,
+      });
+    }
+
+    const [items, totalCount] = await query
+      .orderBy(sortColumn, validatedSortDirection)
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getManyAndCount();
+
+    return {
+      items,
+      totalCount,
+      currentPage: page,
+      pageSize: limit,
+      totalPages: Math.ceil(totalCount / limit),
+    };
+  }
+
+  async getProductStats(): Promise<{
+    totalProducts: number;
+    activeProducts: number;
+    averagePrice: number;
+  }> {
+    const [totalProducts, activeProducts, averagePrice] = await Promise.all([
+      this.productsRepository.count(),
+      this.productsRepository.count({ where: { is_active: true } }),
+      this.productsRepository
+        .createQueryBuilder('product')
+        .select('AVG(product.price)', 'avgPrice')
+        .getRawOne(),
+    ]);
+
+    return {
+      totalProducts,
+      activeProducts,
+      averagePrice: parseFloat(averagePrice.avgPrice) || 0,
+    };
+  }
+
   findAll(): Promise<Product[]> {
-    return this.productsRepository.find({ relations: ['category'] });
+    return this.productsRepository.find({ relations: ['categories'] });
   }
 
-  findOne(id: number): Promise<Product> {
-    return this.productsRepository.findOne({
-      where: { id },
-      relations: ['category'],
-    });
-  }
+  async findOne(id: number): Promise<Product> {
+    const product = await this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .where('product.id = :id', { id })
+      .getOne();
 
-  async create1(
-    productData: Partial<Product>,
-    categoryId: number,
-  ): Promise<Product> {
-    const category = await this.categoriesRepository.findOneBy({
-      id: categoryId,
-    });
-
-    if (!category) {
-      throw new Error(`Category with id ${categoryId} not found`);
+    if (!product) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
     }
 
-    const product = this.productsRepository.create(productData); // Create the product instance
-    product.category = category; // Set the category
-
-    return this.productsRepository.save(product); // Save the product
+    return product;
   }
 
-  async create(
-    product: Partial<Product>,
-    categoryId: number,
-  ): Promise<Product> {
-    // Check if the category exists
-    const category = await this.categoriesRepository.findOneBy({
-      id: categoryId,
-    });
-
-    if (!category) {
-      throw new NotFoundException(`Category with id ${categoryId} not found`);
+  async create(productData: Partial<Product>): Promise<Product> {
+    // Ensure image_urls is always an array
+    if (!productData.image_urls) {
+      productData.image_urls = [];
     }
 
-    // Assign the category to the product
-    product.category = category;
-
-    // Save the product with the assigned category
+    const product = this.productsRepository.create(productData);
     return this.productsRepository.save(product);
   }
 
-  async update(
-    id: number,
-    updateProductDto: UpdateProductDto,
-  ): Promise<Product> {
-    const product = await this.productsRepository.findOne({
-      where: { id },
-      relations: ['category'], // Load category if you need to check it
-    });
+  async update(id: number, updateData: Partial<Product>): Promise<Product> {
+    const product = await this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .where('product.id = :id', { id })
+      .getOne();
 
     if (!product) {
       throw new NotFoundException(`Product with id ${id} not found`);
     }
 
-    // If categoryId is provided, update the category
-    if (updateProductDto.categoryId) {
-      const category = await this.categoriesRepository.findOneBy({
-        id: updateProductDto.categoryId,
-      });
-
-      if (!category) {
-        throw new NotFoundException(
-          `Category with id ${updateProductDto.categoryId} not found`,
-        );
-      }
-
-      // Update the product's category
-      product.category = category; // Update category
+    // Handle categories update
+    if (updateData.categories) {
+      product.categories = updateData.categories;
     }
 
-    // Update the product fields (excluding category)
-    Object.assign(product, updateProductDto);
+    // Merge other updates - including image_urls as provided
+    Object.assign(product, {
+      ...updateData,
+      categories: updateData.categories || product.categories,
+    });
 
-    // Save the updated product
+    // Save the updated product with its relations
     return this.productsRepository.save(product);
   }
 
   async remove(id: number): Promise<void> {
+    const product = await this.findOne(id);
+    if (!product) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
+    }
+
+    // Delete images from Cloudinary
+    if (product.image_urls && product.image_urls.length > 0) {
+      await Promise.all(
+        product.image_urls.map(async (imageUrl) => {
+          const publicId = this.cloudinaryService.getPublicIdFromUrl(imageUrl);
+          if (publicId) {
+            await this.cloudinaryService.deleteImage(publicId);
+          }
+        }),
+      );
+    }
+
     await this.productsRepository.delete(id);
+  }
+
+  async bulkDelete(ids: number[]): Promise<{ deletedCount: number }> {
+    // Fetch all products that will be deleted to get their images
+    const products = await this.productsRepository.find({
+      where: { id: In(ids) },
+      select: ['id', 'image_urls'],
+    });
+
+    // Delete images from Cloudinary
+    const imageDeletePromises = products
+      .flatMap((product) => product.image_urls || [])
+      .map(async (imageUrl) => {
+        const publicId = this.cloudinaryService.getPublicIdFromUrl(imageUrl);
+        if (publicId) {
+          await this.cloudinaryService.deleteImage(publicId);
+        }
+      });
+
+    // Wait for all image deletions to complete
+    await Promise.all(imageDeletePromises);
+
+    // Delete the products
+    const result = await this.productsRepository.delete(ids);
+
+    return { deletedCount: result.affected || 0 };
   }
 }

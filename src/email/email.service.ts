@@ -71,7 +71,6 @@ export class EmailService {
   ) {
     const templatePath = 'src/templates/password-reset.hbs'; // Path to your template
     const html = this.compileTemplate(templatePath, data);
-    console.log(this.senderEmail);
 
     const mailData = {
       from: {

@@ -2,7 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-### 1.1.1 (2025-04-05)
+### 1.2.1 (2025-04-23)
+
+## [1.2.0](https://gitlab.com/temkum/sparrow-cakes/compare/v1.1.2...v1.2.0) (2025-04-05)
+
+
+### Features
+
+* **categories:** add endpoint to retrieve all categories and improve image deletion handling ([e17981a](https://gitlab.com/temkum/sparrow-cakes/commit/e17981a11c7941c53e61d071489877e72559a12d))
+
+### [1.1.2](https://gitlab.com/temkum/sparrow-cakes/compare/v1.1.1...v1.1.2) (2025-03-31)
+
+### 1.1.1 (2025-03-29)
 
 ## [1.1.0](https://gitlab.com/temkum/sparrow-cakes/compare/v1.0.2...v1.1.0) (2025-03-22)
 

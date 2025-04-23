@@ -1,7 +1,13 @@
 import { Product } from '../../products/entities/product.entity';
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinTable,
+  ManyToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
-@Entity()
+@Entity('categories')
 export class Category {
   @PrimaryGeneratedColumn()
   id: number;
@@ -18,13 +24,17 @@ export class Category {
   @Column({ nullable: true })
   imageUrl?: string;
 
-  @Column({ default: true })
-  is_active?: boolean;
+  @Column()
+  isActive: boolean;
 
-  @OneToMany(() => Product, (product) => product.category)
-  products?: Product[];
+  @ManyToMany(() => Product)
+  @JoinTable({
+    name: 'product_categories',
+    joinColumns: [{ name: 'category_id', referencedColumnName: 'id' }],
+    inverseJoinColumns: [{ name: 'product_id', referencedColumnName: 'id' }],
+  })
+  products: Product[];
 
-  // add updatedAt and createdAt columns
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   created_at: Date;
 

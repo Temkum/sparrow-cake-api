@@ -2,38 +2,84 @@ import {
   Entity,
   Column,
   PrimaryGeneratedColumn,
-  ManyToOne,
   OneToMany,
+  Index,
+  BeforeInsert,
+  BeforeUpdate,
+  ManyToMany,
+  JoinTable,
 } from 'typeorm';
-import { Category } from '../../categories/entities/category.entity';
 import { Review } from '../../reviews/entities/review.entity';
-
-@Entity()
+import { Category } from 'src/categories/entities/category.entity';
+@Entity('products')
 export class Product {
   @PrimaryGeneratedColumn()
   id: number;
 
+  @Index()
   @Column()
   name: string;
+
+  @Index({ unique: true })
+  @Column({ unique: true })
+  slug: string;
 
   @Column()
   description: string;
 
+  @Index()
   @Column('decimal')
   price: number;
+
+  @Index()
+  @Column('int')
+  cost_per_unit: number;
+
+  @Column('int')
+  discount: number;
 
   @Column('int')
   quantity: number;
 
-  @Column('text', { array: true }) // Store multiple image URLs
-  imageUrls: string[];
+  @Column('text', { array: true, default: () => 'ARRAY[]::text[]' })
+  image_urls: string[];
 
+  @Index()
   @Column({ default: true })
-  isActive: boolean;
+  is_active: boolean;
 
-  @ManyToOne(() => Category, (category) => category.products)
-  category: Category;
+  @Index()
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  created_at: Date;
+
+  @Index()
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  updated_at: Date;
+
+  @Index()
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  availability: Date;
+
+  @ManyToMany(() => Category, (category) => category.products, {
+    cascade: true,
+  })
+  @JoinTable({
+    name: 'product_categories',
+    joinColumn: { name: 'product_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'category_id', referencedColumnName: 'id' },
+  })
+  categories: Category[];
 
   @OneToMany(() => Review, (review) => review.product)
-  reviews: Review[]; // A product can have many reviews
+  reviews: Review[];
+
+  // Add hooks for timestamps
+  @BeforeInsert()
+  @BeforeUpdate()
+  updateTimestamps() {
+    this.updated_at = new Date();
+    if (!this.id) {
+      this.created_at = new Date();
+    }
+  }
 }

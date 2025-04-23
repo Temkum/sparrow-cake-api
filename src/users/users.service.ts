@@ -18,13 +18,12 @@ export class UsersService {
 
   async create(createUserDto: CreateUserDto) {
     const role = await this.rolesService.findOneByName('user');
-    console.log('service', role);
 
     const newUser = this.usersRepository.create({
       name: createUserDto.name,
       email: createUserDto.email,
       password: createUserDto.password,
-      is_active: true,
+      isActive: true,
       role: role.name,
     });
 

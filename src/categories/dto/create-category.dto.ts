@@ -7,7 +7,7 @@ export class CreateCategoryDto {
   imageUrl?: string;
   slug: string;
   products?: Product[];
-  isActive?: boolean;
+  isActive: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }
