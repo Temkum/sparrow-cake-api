@@ -165,6 +165,7 @@ export class CategoriesService {
 
     // Only update fields that were actually provided
     const updates: Partial<Category> = {};
+
     if (updateCategoryDto.name !== undefined)
       updates.name = updateCategoryDto.name;
     if (updateCategoryDto.slug !== undefined)
@@ -175,6 +176,8 @@ export class CategoriesService {
       updates.isActive = updateCategoryDto.isActive;
     if (updateCategoryDto.imageUrl !== undefined)
       updates.imageUrl = updateCategoryDto.imageUrl;
+
+    updates.updated_at = new Date();
 
     await this.categoriesRepository.update(id, updates);
     return this.categoriesRepository.findOneBy({ id });
@@ -203,8 +206,6 @@ export class CategoriesService {
   }
 
   async removeMany(ids: number[]): Promise<void> {
-    console.log('Removing categories with IDs:', ids);
-
     // Correct way to get just the categories
     const categories = await this.categoriesRepository.find({
       where: { id: In(ids) },
@@ -288,7 +289,6 @@ export class CategoriesService {
 
       if (publicId) {
         await this.cloudinaryService.deleteImage(publicId);
-        console.log(`Successfully deleted image with publicId: ${publicId}`);
       } else {
         console.warn(`Could not extract public_id from URL: ${imageUrl}`);
       }

@@ -71,8 +71,6 @@ export class CloudinaryService {
 
   // Delete image by public_id
   async deleteImage(publicId: string): Promise<void> {
-    console.log('Deleting image with publicId:', publicId);
-
     // Check if the publicId already includes the folder prefix
     const fullPublicId = publicId.includes('cakes/')
       ? publicId
@@ -82,13 +80,9 @@ export class CloudinaryService {
       const result = await cloudinary.uploader.destroy(fullPublicId);
       if (result.result !== 'ok') {
         if (result.result === 'not found') {
-          console.log(`Image with publicId: ${fullPublicId} not found.`);
           // You might want to try without the folder as a fallback
           if (publicId.includes('cakes/')) {
             const withoutFolder = publicId.replace('cakes/', '');
-            console.log(
-              `Trying to delete without folder prefix: ${withoutFolder}`,
-            );
             return this.deleteImage(withoutFolder);
           }
         } else {
@@ -134,6 +128,26 @@ export class CloudinaryService {
     } catch (error) {
       console.error('Error extracting public_id from URL:', error);
       return '';
+    }
+  }
+
+  getPublicIdFromUrl(url: string): string | null {
+    try {
+      const urlParts = url.split('/');
+      const filename = urlParts[urlParts.length - 1];
+      return filename.split('.')[0]; // Remove file extension
+    } catch (error) {
+      console.error('Error extracting public ID:', error);
+      return null;
+    }
+  }
+
+  async deleteImage0(publicId: string): Promise<void> {
+    try {
+      await cloudinary.uploader.destroy(publicId);
+    } catch (error) {
+      console.error('Error deleting image from Cloudinary:', error);
+      // You might want to handle this error differently
     }
   }
 }
