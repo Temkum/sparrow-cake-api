@@ -1,15 +1,23 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  forwardRef,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Product } from './entities/product.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Like, Repository } from 'typeorm';
+import { In, Like, Repository } from 'typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import { PaginatedProductsResponse } from './dto/product-response.dto';
+import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
+    @Inject(forwardRef(() => CloudinaryService))
+    private cloudinaryService: CloudinaryService,
   ) {}
 
   async findAllWithPagination(
@@ -129,23 +137,12 @@ export class ProductsService {
       throw new NotFoundException(`Product with id ${id} not found`);
     }
 
-    // Handle image updates
-    if (updateData.image_urls) {
-      updateData.image_urls = [
-        ...(product.image_urls || []),
-        ...updateData.image_urls,
-      ];
-    }
-
     // Handle categories update
     if (updateData.categories) {
-      // Clear existing relations
-      product.categories = [];
-      // Set new categories
       product.categories = updateData.categories;
     }
 
-    // Merge other updates
+    // Merge other updates - including image_urls as provided
     Object.assign(product, {
       ...updateData,
       categories: updateData.categories || product.categories,
@@ -156,6 +153,49 @@ export class ProductsService {
   }
 
   async remove(id: number): Promise<void> {
+    const product = await this.findOne(id);
+    if (!product) {
+      throw new NotFoundException(`Product with ID ${id} not found`);
+    }
+
+    // Delete images from Cloudinary
+    if (product.image_urls && product.image_urls.length > 0) {
+      await Promise.all(
+        product.image_urls.map(async (imageUrl) => {
+          const publicId = this.cloudinaryService.getPublicIdFromUrl(imageUrl);
+          if (publicId) {
+            await this.cloudinaryService.deleteImage(publicId);
+          }
+        }),
+      );
+    }
+
     await this.productsRepository.delete(id);
+  }
+
+  async bulkDelete(ids: number[]): Promise<{ deletedCount: number }> {
+    // Fetch all products that will be deleted to get their images
+    const products = await this.productsRepository.find({
+      where: { id: In(ids) },
+      select: ['id', 'image_urls'],
+    });
+
+    // Delete images from Cloudinary
+    const imageDeletePromises = products
+      .flatMap((product) => product.image_urls || [])
+      .map(async (imageUrl) => {
+        const publicId = this.cloudinaryService.getPublicIdFromUrl(imageUrl);
+        if (publicId) {
+          await this.cloudinaryService.deleteImage(publicId);
+        }
+      });
+
+    // Wait for all image deletions to complete
+    await Promise.all(imageDeletePromises);
+
+    // Delete the products
+    const result = await this.productsRepository.delete(ids);
+
+    return { deletedCount: result.affected || 0 };
   }
 }

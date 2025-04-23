@@ -137,4 +137,24 @@ export class CloudinaryService {
       return '';
     }
   }
+
+  getPublicIdFromUrl(url: string): string | null {
+    try {
+      const urlParts = url.split('/');
+      const filename = urlParts[urlParts.length - 1];
+      return filename.split('.')[0]; // Remove file extension
+    } catch (error) {
+      console.error('Error extracting public ID:', error);
+      return null;
+    }
+  }
+
+  async deleteImage0(publicId: string): Promise<void> {
+    try {
+      await cloudinary.uploader.destroy(publicId);
+    } catch (error) {
+      console.error('Error deleting image from Cloudinary:', error);
+      // You might want to handle this error differently
+    }
+  }
 }

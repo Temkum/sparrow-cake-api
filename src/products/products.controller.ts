@@ -14,6 +14,8 @@ import {
   NotFoundException,
   Query,
   Put,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
@@ -24,7 +26,7 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
-import { ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 
 @Controller('products')
 export class ProductsController {
@@ -169,10 +171,10 @@ export class ProductsController {
         );
       }
 
-      // Handle images
+      // Handle images - use only the explicitly provided existing images
       const existingImages: string[] = rawData.existingImages
         ? JSON.parse(rawData.existingImages)
-        : product.image_urls || [];
+        : [];
 
       const uploadedImageUrls = newImages.length
         ? await Promise.all(
@@ -198,7 +200,7 @@ export class ProductsController {
           ? new Date(rawData.availability)
           : undefined,
         categories: categories.length > 0 ? categories : undefined,
-        image_urls: [...existingImages, ...uploadedImageUrls],
+        image_urls: [...existingImages, ...uploadedImageUrls], // Only use explicitly provided existing images plus new uploads
       };
 
       return this.productsService.update(id, updateData);
@@ -218,5 +220,44 @@ export class ProductsController {
   @UseGuards(AuthGuard('jwt'))
   remove(@Param('id') id: number): Promise<void> {
     return this.productsService.remove(id);
+  }
+
+  @Delete('bulk-delete')
+  @UseGuards(AuthGuard('jwt'))
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete multiple products' })
+  @ApiBody({
+    description: 'Array of product IDs to delete',
+    type: 'object',
+    schema: {
+      properties: {
+        ids: {
+          type: 'array',
+          items: {
+            type: 'number',
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns count of deleted products',
+    schema: {
+      properties: {
+        deletedCount: {
+          type: 'number',
+          example: 5,
+        },
+      },
+    },
+  })
+  async bulkDelete(
+    @Body() body: { ids: number[] },
+  ): Promise<{ deletedCount: number }> {
+    if (!body.ids || !Array.isArray(body.ids) || body.ids.length === 0) {
+      throw new BadRequestException('Invalid product IDs provided');
+    }
+    return this.productsService.bulkDelete(body.ids);
   }
 }
