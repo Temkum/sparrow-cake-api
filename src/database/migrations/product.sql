@@ -22,3 +22,10 @@ BEGIN
             '" FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL';
   END IF;
 END $$;
+
+-- Rename columns in the products table
+ALTER TABLE products
+    RENAME COLUMN "isactive" TO "is_active",
+    RENAME COLUMN "costperunit" TO "cost_per_unit",
+    RENAME COLUMN "imageurls" TO "images";
+

@@ -10,7 +10,6 @@ import {
   UseInterceptors,
   UploadedFile,
   UseGuards,
-  Request,
   Query,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
@@ -66,7 +65,6 @@ export class CategoriesController {
   @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FileInterceptor('image'))
   async create(
-    @Request() req: any,
     @Body() category: CreateCategoryDto,
     @UploadedFile() image?: Express.Multer.File,
   ): Promise<Category> {

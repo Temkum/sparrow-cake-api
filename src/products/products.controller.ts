@@ -1,32 +1,77 @@
+import { CategoriesService } from './../categories/categories.service';
 import {
   Controller,
   Get,
   Post,
   Body,
-  Patch,
   Param,
   Delete,
   UploadedFiles,
   UseInterceptors,
   UseGuards,
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+  Query,
+  Put,
+  HttpCode,
+  HttpStatus,
 } from '@nestjs/common';
 import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
-import { UpdateProductDto } from './dto/update-product.dto';
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
+import { CreateProductDto } from './dto/create-product.dto';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { ProductFilterDto } from './dto/product-filter.dto';
+import { ApiBody, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
 
 @Controller('products')
 export class ProductsController {
   constructor(
     private readonly productsService: ProductsService,
     private readonly cloudinaryService: CloudinaryService,
+    private readonly categoryService: CategoriesService,
+    @InjectRepository(Product)
+    private readonly productsRepository: Repository<Product>,
   ) {}
 
   @Get()
-  findAll(): Promise<Product[]> {
-    return this.productsService.findAll();
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  @ApiQuery({ name: 'searchTerm', required: false, type: String })
+  @ApiQuery({ name: 'sortBy', required: false, type: String })
+  @ApiQuery({ name: 'sortDirection', required: false, enum: ['ASC', 'DESC'] })
+  @ApiQuery({ name: 'isActive', required: false, type: Boolean })
+  @ApiResponse({ status: 200, description: 'Paginated list of products' })
+  async findAll(@Query() filter: ProductFilterDto) {
+    const parsedFilter = {
+      page: filter.page ?? 1,
+      limit: filter.limit ?? 10,
+      searchTerm: filter.searchTerm,
+      sortBy: filter.sortBy ?? 'updatedAt',
+      sortDirection: filter.sortDirection ?? 'DESC',
+      isActive: filter.isActive,
+    };
+    return this.productsService.findAllWithPagination(parsedFilter);
+  }
+
+  @Get('stats')
+  @ApiResponse({
+    status: 200,
+    description: 'Product statistics',
+    schema: {
+      example: {
+        totalProducts: 50,
+        activeProducts: 42,
+        averagePrice: 247.07,
+      },
+    },
+  })
+  async getStats() {
+    return this.productsService.getProductStats();
   }
 
   @Get(':id')
@@ -38,36 +83,181 @@ export class ProductsController {
   @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FilesInterceptor('images'))
   async create(
-    @Body() productData: Partial<Product> & { categoryId: number },
-    @UploadedFiles() images?: Express.Multer.File[],
+    @UploadedFiles() images: Express.Multer.File[],
+    @Body() rawData: any,
   ): Promise<Product> {
-    if (images && images.length > 0) {
-      // Upload all images to Cloudinary
-      const uploadPromises = images.map((image) =>
-        this.cloudinaryService.uploadImage(image),
+    const normalize = (val: any) => (Array.isArray(val) ? val[0] : val);
+
+    const productData: CreateProductDto = {
+      name: normalize(rawData.name),
+      slug: normalize(rawData.slug),
+      description: normalize(rawData.description),
+      quantity: Number(normalize(rawData.quantity)),
+      isActive: normalize(rawData.isActive) === 'true' ? true : false,
+      availability: new Date(normalize(rawData.availability)),
+      categories: JSON.parse(normalize(rawData.categories)).map((id: any) =>
+        Number(id),
+      ),
+      price: Number(normalize(rawData.price)),
+      discount: Number(normalize(rawData.discount)),
+      costPerUnit: Number(normalize(rawData.costPerUnit)),
+    };
+
+    try {
+      // Convert category IDs to actual Category entities
+      const categories = await Promise.all(
+        productData.categories.map((id) =>
+          this.categoryService.findOne(id).catch(() => {
+            throw new BadRequestException(`Category with ID ${id} not found`);
+          }),
+        ),
       );
-      const imageUrls = await Promise.all(uploadPromises);
 
-      // Assign the image URLs to the DTO
-      productData.imageUrls = imageUrls;
+      // Upload images
+      const imageUrls = images?.length
+        ? await Promise.all(
+            images.map((image) => this.cloudinaryService.uploadImage(image)),
+          )
+        : [];
+
+      // Create product entity
+      const product = this.productsRepository.create({
+        ...productData,
+        categories,
+        image_urls: imageUrls,
+        availability: productData.availability || new Date(),
+        is_active: productData.isActive,
+        cost_per_unit: productData.costPerUnit,
+      });
+
+      return this.productsService.create(product);
+    } catch (error) {
+      console.error('Error creating product:', error);
+      throw new InternalServerErrorException('Failed to create product');
     }
-    console.log('first', productData);
-
-    return this.productsService.create(productData, productData.categoryId);
   }
 
-  @Patch(':id')
+  @Put(':id')
   @UseGuards(AuthGuard('jwt'))
+  @UseInterceptors(FilesInterceptor('newImages'))
   async update(
     @Param('id') id: number,
-    @Body() updateProductDto: UpdateProductDto,
+    @UploadedFiles() newImages: Express.Multer.File[],
+    @Body() rawData: any,
   ): Promise<Product> {
-    return this.productsService.update(id, updateProductDto);
+    try {
+      const product = await this.productsService.findOne(id);
+
+      if (!product) {
+        throw new NotFoundException(`Product with id ${id} not found`);
+      }
+
+      // Handle categories
+      let categories = [];
+      if (rawData.categories) {
+        const categoryIds = JSON.parse(rawData.categories);
+        categories = await Promise.all(
+          categoryIds.map(async (catId: string) => {
+            const category = await this.categoryService.findOne(
+              parseInt(catId, 10),
+            );
+            if (!category) {
+              throw new BadRequestException(
+                `Category with ID ${catId} not found`,
+              );
+            }
+            return category;
+          }),
+        );
+      }
+
+      // Handle images - use only the explicitly provided existing images
+      const existingImages: string[] = rawData.existingImages
+        ? JSON.parse(rawData.existingImages)
+        : [];
+
+      const uploadedImageUrls = newImages.length
+        ? await Promise.all(
+            newImages.map((image) => this.cloudinaryService.uploadImage(image)),
+          )
+        : [];
+
+      const updateData: Partial<Product> = {
+        name: rawData.name,
+        slug: rawData.slug,
+        description: rawData.description,
+        quantity: rawData.quantity ? Number(rawData.quantity) : undefined,
+        price: rawData.price ? Number(rawData.price) : undefined,
+        discount: rawData.discount ? Number(rawData.discount) : undefined,
+        cost_per_unit: rawData.costPerUnit
+          ? Number(rawData.costPerUnit)
+          : undefined,
+        is_active:
+          rawData.isActive !== undefined
+            ? rawData.isActive === 'true'
+            : undefined,
+        availability: rawData.availability
+          ? new Date(rawData.availability)
+          : undefined,
+        categories: categories.length > 0 ? categories : undefined,
+        image_urls: [...existingImages, ...uploadedImageUrls], // Only use explicitly provided existing images plus new uploads
+      };
+
+      return this.productsService.update(id, updateData);
+    } catch (error) {
+      console.error('Error updating product:', error);
+      if (
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+      throw new InternalServerErrorException('Failed to update product');
+    }
   }
 
   @Delete(':id')
   @UseGuards(AuthGuard('jwt'))
   remove(@Param('id') id: number): Promise<void> {
     return this.productsService.remove(id);
+  }
+
+  @Delete('bulk-delete')
+  @UseGuards(AuthGuard('jwt'))
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Delete multiple products' })
+  @ApiBody({
+    description: 'Array of product IDs to delete',
+    type: 'object',
+    schema: {
+      properties: {
+        ids: {
+          type: 'array',
+          items: {
+            type: 'number',
+          },
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns count of deleted products',
+    schema: {
+      properties: {
+        deletedCount: {
+          type: 'number',
+          example: 5,
+        },
+      },
+    },
+  })
+  async bulkDelete(
+    @Body() body: { ids: number[] },
+  ): Promise<{ deletedCount: number }> {
+    if (!body.ids || !Array.isArray(body.ids) || body.ids.length === 0) {
+      throw new BadRequestException('Invalid product IDs provided');
+    }
+    return this.productsService.bulkDelete(body.ids);
   }
 }
