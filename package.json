@@ -1,7 +1,7 @@
 {
   "name": "sparrow-cakes-backend",
   "version": "1.2.1",
-  "description": "",
+  "description": "A NestJS backend for Sparrow Cakes, a bakery that specializes in custom cakes and pastries.",
   "author": "Kum Jude Tem",
   "private": true,
   "license": "UNLICENSED",
@@ -18,14 +18,17 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "typeorm": "typeorm-ts-node-commonjs",
-    "typeorm:generate-migration": "npm run typeorm migration:generate -- -d src/config/data-source.ts",
+    "typeorm": "ts-node ./node_modules/typeorm/cli",
+    "typeorm:run-migrations": "npm run typeorm -- migration:run -d ./src/config/data-source.ts",
+    "typeorm:generate-migration": "npm run typeorm -- -d ./src/config/typeorm.config.ts migration:generate ./src/database/migrations/$npm_config_name",
+    "typeorm:create-migration": "npm run typeorm -- migration:create ./src/database/migrations/$npm_config_name",
+    "typeorm:revert-migration": "npm run typeorm -- -d ./src/config/typeorm.config.ts migration:revert",
     "generate-migration": "ts-node -r tsconfig-paths/register node_modules/typeorm/cli.js migration:generate -d src/config/data-source.ts",
-    "typeorm:run-migration": "npm run typeorm migration:run -- -d src/config/data-source.ts",
-    "typeorm:revert-migration": "npm run typeorm migration:revert -- -d src/config/data-source.ts",
+    "run:migration": "ts-node src/scripts/run-single-migration.ts",
     "reset-node-modules": "rm -rf node_modules/ && npm install",
     "release": "standard-version",
-    "postinstall": "node ./node_modules/@neondatabase/serverless/scripts/postinstall.js"
+    "postinstall": "node ./node_modules/@neondatabase/serverless/scripts/postinstall.js",
+    "migration:run": "ts-node src/scripts/run-migration.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",
