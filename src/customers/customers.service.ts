@@ -1,9 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, MoreThan } from 'typeorm';
 import { Customer } from './entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { CustomerFilterDto } from './dto/customer-filter.dto';
+import {
+  PaginatedCustomersResponse,
+  CustomerStats,
+} from './dto/customer-response.dto';
 
 @Injectable()
 export class CustomersService {
@@ -41,5 +46,66 @@ export class CustomersService {
   async remove(id: number): Promise<void> {
     const customer = await this.findOne(id);
     await this.customersRepository.remove(customer);
+  }
+
+  async findAllWithPagination(
+    filter: CustomerFilterDto,
+  ): Promise<PaginatedCustomersResponse> {
+    const {
+      page = 1,
+      limit = 20,
+      searchTerm,
+      sortBy = 'created_at',
+      sortDirection = 'DESC',
+    } = filter;
+
+    const query = this.customersRepository.createQueryBuilder('customer');
+
+    if (searchTerm) {
+      const search = `%${searchTerm}%`;
+      query
+        .where('customer.name ILIKE :search', { search })
+        .orWhere('customer.email ILIKE :search', { search })
+        .orWhere('customer.phone ILIKE :search', { search });
+    }
+
+    const total = await query.getCount();
+
+    const items = await query
+      .orderBy(
+        `customer.${sortBy}`,
+        sortDirection.toUpperCase() as 'ASC' | 'DESC',
+      )
+      .skip((page - 1) * limit)
+      .take(limit)
+      .getMany();
+
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    };
+  }
+
+  async getStats(): Promise<CustomerStats> {
+    const now = new Date();
+    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [totalCustomers, newCustomersThisMonth] = await Promise.all([
+      this.customersRepository.count(),
+      this.customersRepository.count({
+        where: {
+          created_at: MoreThan(firstDayOfMonth),
+        },
+      }),
+    ]);
+
+    return {
+      totalCustomers,
+      activeCustomers: totalCustomers, // You can modify this based on your active criteria
+      newCustomersThisMonth,
+    };
   }
 }
