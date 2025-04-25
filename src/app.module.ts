@@ -19,6 +19,7 @@ import { join } from 'path';
 import { EmailService } from './email/email.service';
 import { EmailController } from './email/email.controller';
 import { EmailModule } from './email/email.module';
+import { CustomersModule } from './customers/customers.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -65,6 +66,7 @@ import { EmailModule } from './email/email.module';
       },
     }),
     EmailModule,
+    CustomersModule,
   ],
   controllers: [AppController, AdminController, EmailController],
   providers: [AppService, EmailService],

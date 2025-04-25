@@ -93,14 +93,14 @@ export class ProductsController {
       slug: normalize(rawData.slug),
       description: normalize(rawData.description),
       quantity: Number(normalize(rawData.quantity)),
-      isActive: normalize(rawData.isActive) === 'true' ? true : false,
+      is_active: normalize(rawData.isActive) === 'true' ? true : false,
       availability: new Date(normalize(rawData.availability)),
       categories: JSON.parse(normalize(rawData.categories)).map((id: any) =>
         Number(id),
       ),
       price: Number(normalize(rawData.price)),
       discount: Number(normalize(rawData.discount)),
-      costPerUnit: Number(normalize(rawData.costPerUnit)),
+      cost_per_unit: Number(normalize(rawData.costPerUnit)),
     };
 
     try {
@@ -126,8 +126,8 @@ export class ProductsController {
         categories,
         image_urls: imageUrls,
         availability: productData.availability || new Date(),
-        is_active: productData.isActive,
-        cost_per_unit: productData.costPerUnit,
+        is_active: productData.is_active,
+        cost_per_unit: productData.cost_per_unit,
       });
 
       return this.productsService.create(product);

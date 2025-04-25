@@ -38,7 +38,7 @@ export class Review {
   is_deleted: boolean; // Indicates if the review has been deleted by the user
 
   @ManyToOne(() => User, (user) => user.reviews, { eager: true })
-  @JoinColumn({ name: 'userId' })
+  @JoinColumn({ name: 'user_id' })
   user: User; // The user who submitted the review
 
   @ManyToOne(() => Product, (product) => product.reviews, { eager: true })
