@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, MoreThan } from 'typeorm';
+import { Repository, MoreThan, In } from 'typeorm';
 import { Customer } from './entities/customer.entity';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -45,7 +45,55 @@ export class CustomersService {
 
   async remove(id: number): Promise<void> {
     const customer = await this.findOne(id);
-    await this.customersRepository.remove(customer);
+    if (!customer) {
+      throw new NotFoundException(`Customer with ID ${id} not found`);
+    }
+    // Check if the customer is already soft deleted
+    if (customer.is_deleted) {
+      throw new NotFoundException(`Customer with ID ${id} not found`);
+    }
+    // Soft delete by setting is_deleted to true and updating deleted_at
+    customer.is_deleted = true;
+    customer.deleted_at = new Date();
+    await this.customersRepository.save(customer);
+  }
+
+  async removeMany(ids: number[]): Promise<void> {
+    const customers = await this.customersRepository.findBy({ id: In(ids) });
+    if (customers.length !== ids.length) {
+      throw new NotFoundException('One or more customers not found');
+    }
+
+    const updates = customers.map((customer) => {
+      if (customer.is_deleted) {
+        throw new NotFoundException(
+          `Customer with ID ${customer.id} already soft deleted`,
+        );
+      }
+      customer.is_deleted = true;
+      customer.deleted_at = new Date();
+      return customer;
+    });
+
+    await this.customersRepository.save(updates);
+  }
+
+  async hardDelete(id: number): Promise<void> {
+    const customer = await this.findOne(id);
+    if (!customer) {
+      throw new NotFoundException(`Customer with ID ${id} not found`);
+    }
+    // Hard delete by removing the record entirely
+    await this.customersRepository.delete(id);
+  }
+
+  async hardDeleteMany(ids: number[]): Promise<void> {
+    const customers = await this.customersRepository.findByIds(ids);
+    if (customers.length !== ids.length) {
+      throw new NotFoundException('One or more customers not found');
+    }
+
+    await this.customersRepository.delete(ids);
   }
 
   async findAllWithPagination(

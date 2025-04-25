@@ -20,6 +20,9 @@ import {
   PaginatedCustomersResponse,
   CustomerStats,
 } from './dto/customer-response.dto';
+import { RolesGuard } from 'src/roles/roles.guard';
+import { RolesDecorator } from 'src/roles/roles.decorator';
+import { Roles } from 'src/auth/constants';
 
 @ApiTags('customers')
 @Controller('customers')
@@ -74,10 +77,47 @@ export class CustomersController {
 
   @Delete(':id')
   @UseGuards(AuthGuard('jwt'))
-  @ApiOperation({ summary: 'Delete a customer' })
-  @ApiResponse({ status: 200, description: 'Customer deleted successfully' })
+  @ApiOperation({ summary: 'Soft delete a customer' })
+  @ApiResponse({
+    status: 200,
+    description: 'Customer soft deleted successfully',
+  })
   @ApiResponse({ status: 404, description: 'Customer not found' })
   remove(@Param('id') id: string): Promise<void> {
     return this.customersService.remove(+id);
+  }
+
+  @Delete()
+  @UseGuards(AuthGuard('jwt'))
+  @ApiOperation({ summary: 'Soft delete multiple customers' })
+  @ApiResponse({
+    status: 200,
+    description: 'Customers soft deleted successfully',
+  })
+  @ApiResponse({ status: 404, description: 'One or more customers not found' })
+  removeMany(@Body('ids') ids: number[]): Promise<void> {
+    return this.customersService.removeMany(ids);
+  }
+
+  @Delete(':id/hard')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @RolesDecorator(Roles.ADMIN)
+  @ApiOperation({ summary: 'Hard delete a customer (Admin only)' })
+  @ApiResponse({ status: 200, description: 'Customer permanently deleted' })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Admin only' })
+  hardDelete(@Param('id') id: string): Promise<void> {
+    return this.customersService.hardDelete(+id);
+  }
+
+  @Delete('hard')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @RolesDecorator(Roles.ADMIN)
+  @ApiOperation({ summary: 'Hard delete multiple customers (Admin only)' })
+  @ApiResponse({ status: 200, description: 'Customers permanently deleted' })
+  @ApiResponse({ status: 404, description: 'One or more customers not found' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Admin only' })
+  hardDeleteMany(@Body('ids') ids: number[]): Promise<void> {
+    return this.customersService.hardDeleteMany(ids);
   }
 }
