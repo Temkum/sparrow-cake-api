@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Product } from './entities/product.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Like, Repository } from 'typeorm';
+import { ILike, In, Repository } from 'typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import { PaginatedProductsResponse } from './dto/product-response.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
@@ -50,8 +50,8 @@ export class ProductsService {
 
     if (searchTerm) {
       query.where([
-        { name: Like(`%${searchTerm}%`) },
-        { description: Like(`%${searchTerm}%`) },
+        { name: ILike(`%${searchTerm}%`) },
+        { description: ILike(`%${searchTerm}%`) },
       ]);
     }
 

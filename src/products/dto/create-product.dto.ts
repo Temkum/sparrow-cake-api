@@ -26,7 +26,7 @@ export class CreateProductDto {
 
   @IsBoolean()
   @Type(() => Boolean)
-  isActive: boolean;
+  is_active: boolean;
 
   @IsDate()
   @Type(() => Date)
@@ -44,5 +44,5 @@ export class CreateProductDto {
   discount: number;
 
   @IsNumber()
-  costPerUnit: number;
+  cost_per_unit: number;
 }

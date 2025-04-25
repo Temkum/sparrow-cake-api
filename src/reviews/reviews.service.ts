@@ -19,7 +19,7 @@ export class ReviewsService {
   async createReview(createReviewDto: CreateReviewDto, user: User) {
     // Find the product using the productId from the DTO
     const product = await this.productsRepository.findOne({
-      where: { id: createReviewDto.productId },
+      where: { id: createReviewDto.product_id },
     });
 
     if (!product) {
