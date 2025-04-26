@@ -13,6 +13,10 @@ export class CreateCustomerDto {
 
   @IsOptional()
   @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
   city?: string;
 
   @IsOptional()

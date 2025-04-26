@@ -22,6 +22,9 @@ export class Customer {
   phone: string;
 
   @Column({ nullable: true })
+  address: string;
+
+  @Column({ nullable: true })
   city: string;
 
   @Column({ nullable: true })

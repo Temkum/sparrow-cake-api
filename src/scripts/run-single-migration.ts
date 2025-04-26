@@ -3,10 +3,14 @@ import * as path from 'path';
 import * as fs from 'fs';
 
 async function runSingleMigration(migrationName: string) {
-  await AppDataSource.initialize();
-  const queryRunner = AppDataSource.createQueryRunner();
-
   try {
+    console.log('Initializing AppDataSource...');
+    await AppDataSource.initialize();
+    console.log('AppDataSource initialized successfully.');
+
+    const queryRunner = AppDataSource.createQueryRunner();
+    console.log('QueryRunner created.');
+
     const migrationsPath = path.join(__dirname, '../database/migrations');
     const files = fs.readdirSync(migrationsPath);
 
@@ -35,9 +39,8 @@ async function runSingleMigration(migrationName: string) {
 
     console.log(`✅ Migration "${migrationName}" ran successfully.`);
   } catch (err) {
-    console.error(`❌ Failed to run migration:`, err);
+    console.error('Error during script execution:', err);
   } finally {
-    await queryRunner.release();
     await AppDataSource.destroy();
   }
 }
