@@ -1,6 +1,10 @@
-import AppDataSource from '../config/data-source';
 import * as path from 'path';
 import * as fs from 'fs';
+import dataSource from '../config/data-source';
+
+const AppDataSource = dataSource;
+
+console.log('Running single migration script...', AppDataSource.options);
 
 async function runSingleMigration(migrationName: string) {
   try {
@@ -27,7 +31,8 @@ async function runSingleMigration(migrationName: string) {
     const migrationModulePath = path.join(migrationsPath, migrationFile);
     const migrationModule = await import(migrationModulePath);
 
-    const MigrationClass = migrationModule[migrationName];
+    const MigrationClass =
+      migrationModule[migrationName] || migrationModule.default;
     if (!MigrationClass) {
       throw new Error(
         `Migration class "${migrationName}" not exported from file "${migrationFile}".`,
