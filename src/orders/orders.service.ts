@@ -13,29 +13,53 @@ export class OrdersService {
     private readonly customersService: CustomersService,
   ) {}
 
-  async create(createOrderDto: CreateOrderDto): Promise<Order> {
-    const { customer: customerId, ...orderData } = createOrderDto;
-    const customer = await this.customersService.findOne(+customerId);
+  async create(orderData: CreateOrderDto): Promise<Order> {
+    const customer = await this.customersService.findOne(orderData.customer_id);
+    if (!customer) {
+      throw new NotFoundException(
+        `Customer with ID ${orderData.customer_id} not found`,
+      );
+    }
 
-    const order = this.orderRepository.create({
-      ...orderData,
-      customer,
+    const orderEntity = this.orderRepository.create({
+      order_number: orderData.order_number,
+      status: orderData.status,
+      customer_id: orderData.customer_id,
+      currency: orderData.currency,
+      country: orderData.country,
+      address: orderData.address,
+      city: orderData.city,
+      state: orderData.state,
+      notes: orderData.notes,
+      shipping_cost: orderData.shipping_cost,
+      items: orderData.items.map((item) => ({
+        product_id: item.product_id,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        total: item.total,
+      })),
     });
 
-    return await this.orderRepository.save(order);
+    return await this.orderRepository.save(orderEntity);
   }
 
   async findAll(): Promise<Order[]> {
     return await this.orderRepository.find({
-      order: { createdAt: 'DESC' },
+      relations: ['customer'],
+      order: { created_at: 'DESC' },
     });
   }
 
   async findOne(id: number): Promise<Order> {
-    const order = await this.orderRepository.findOneBy({ id });
+    const order = await this.orderRepository.findOne({
+      where: { id },
+      relations: ['customer'],
+    });
+
     if (!order) {
       throw new NotFoundException(`Order with ID ${id} not found`);
     }
+
     return order;
   }
 
@@ -45,15 +69,27 @@ export class OrdersService {
   ): Promise<Order> {
     const order = await this.findOne(id);
 
-    if (updateOrderDto.customer) {
+    if (updateOrderDto.customer_id) {
       const customer = await this.customersService.findOne(
-        +updateOrderDto.customer,
+        updateOrderDto.customer_id,
       );
-      const { customer: _, ...orderData } = updateOrderDto;
-      Object.assign(order, orderData, { customer });
-    } else {
-      Object.assign(order, updateOrderDto);
+      if (!customer) {
+        throw new NotFoundException(
+          `Customer with ID ${updateOrderDto.customer_id} not found`,
+        );
+      }
+      order.customer_id = updateOrderDto.customer_id;
     }
+
+    Object.assign(order, {
+      ...updateOrderDto,
+      items: updateOrderDto.items?.map((item) => ({
+        product_id: item.product_id,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        total: item.total,
+      })),
+    });
 
     return await this.orderRepository.save(order);
   }

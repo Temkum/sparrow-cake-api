@@ -5,6 +5,7 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   ManyToOne,
+  JoinColumn,
 } from 'typeorm';
 import { Customer } from '../../customers/entities/customer.entity';
 
@@ -21,7 +22,7 @@ export class Order {
   id: number;
 
   @Column({ unique: true })
-  orderNumber: string;
+  order_number: string;
 
   @Column({
     type: 'enum',
@@ -30,8 +31,12 @@ export class Order {
   })
   status: OrderStatus;
 
-  @ManyToOne(() => Customer, { eager: true })
+  @ManyToOne(() => Customer, { nullable: true })
+  @JoinColumn({ name: 'customer_id' })
   customer: Customer;
+
+  @Column()
+  customer_id: number;
 
   @Column()
   currency: string;
@@ -53,17 +58,18 @@ export class Order {
 
   @Column('jsonb')
   items: Array<{
-    product: string;
+    product_id: number;
     quantity: number;
-    unitPrice: number;
+    unit_price: number;
+    total?: number;
   }>;
 
   @Column('decimal', { precision: 10, scale: 2 })
-  shippingCost: number;
+  shipping_cost: number;
 
   @CreateDateColumn()
-  createdAt: Date;
+  created_at: Date;
 
   @UpdateDateColumn()
-  updatedAt: Date;
+  updated_at: Date;
 }
