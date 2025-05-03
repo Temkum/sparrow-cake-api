@@ -6,13 +6,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Repository,
-  QueryFailedError,
-  Between,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-} from 'typeorm';
+import { Repository, QueryFailedError } from 'typeorm';
 import { Order, OrderStatus } from './entities/order.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CustomersService } from '../customers/customers.service';
