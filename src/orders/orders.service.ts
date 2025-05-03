@@ -6,7 +6,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, QueryFailedError } from 'typeorm';
+import { Repository, QueryFailedError, In } from 'typeorm';
 import { Order, OrderStatus } from './entities/order.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CustomersService } from '../customers/customers.service';
@@ -110,6 +110,7 @@ export class OrdersService {
 
   async findAll(): Promise<Order[]> {
     return await this.orderRepository.find({
+      where: { is_deleted: false },
       relations: ['customer'],
       order: { created_at: 'DESC' },
     });
@@ -117,7 +118,7 @@ export class OrdersService {
 
   async findOne(id: number): Promise<Order> {
     const order = await this.orderRepository.findOne({
-      where: { id },
+      where: { id, is_deleted: false },
       relations: ['customer'],
     });
 
@@ -201,7 +202,9 @@ export class OrdersService {
     const order = await this.findOne(id);
 
     try {
-      await this.orderRepository.remove(order);
+      order.is_deleted = true;
+      order.deleted_at = new Date();
+      await this.orderRepository.save(order);
     } catch (error) {
       // Handle deletion constraints (e.g., if order is referenced elsewhere)
       if (
@@ -220,10 +223,38 @@ export class OrdersService {
     }
   }
 
+  async removeMany(ids: number[]): Promise<void> {
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new BadRequestException('No order IDs provided');
+    }
+    const orders = await this.orderRepository.findBy({
+      id: In(ids),
+      is_deleted: false,
+    });
+    if (orders.length !== ids.length) {
+      const foundIds = orders.map((o) => o.id);
+      const notFound = ids.filter((id) => !foundIds.includes(id));
+      throw new NotFoundException(`Orders not found: ${notFound.join(', ')}`);
+    }
+    try {
+      for (const order of orders) {
+        order.is_deleted = true;
+        order.deleted_at = new Date();
+      }
+      await this.orderRepository.save(orders);
+    } catch (error) {
+      console.error('Bulk order deletion error:', error);
+      throw new InternalServerErrorException(
+        'An error occurred while deleting orders',
+      );
+    }
+  }
+
   async getStats(): Promise<OrderStatsDto> {
     try {
       const now = new Date();
       const orders = await this.orderRepository.find({
+        where: { is_deleted: false },
         relations: ['customer'],
       });
       const totalOrders = orders.length;

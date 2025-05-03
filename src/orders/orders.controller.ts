@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   UseGuards,
+  HttpCode,
 } from '@nestjs/common';
 import { OrdersService } from './orders.service';
 import { Order } from './entities/order.entity';
@@ -14,6 +15,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { OrderStatsDto } from './dto/order-stats.dto';
+import { DeleteOrdersDto } from './dto/delete-orders.dto';
 
 @ApiTags('orders')
 @Controller('orders')
@@ -74,9 +76,34 @@ export class OrdersController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete an order' })
-  @ApiResponse({ status: 200, description: 'Order deleted successfully' })
-  remove(@Param('id') id: string): Promise<void> {
-    return this.ordersService.remove(+id);
+  @ApiOperation({ summary: 'Soft delete an order' })
+  @ApiResponse({ status: 204, description: 'Order soft deleted successfully' })
+  async remove(@Param('id') id: string): Promise<void> {
+    await this.ordersService.remove(+id);
+  }
+
+  @Patch('bulk')
+  @ApiOperation({ summary: 'Bulk update orders' })
+  @ApiResponse({
+    status: 200,
+    description: 'Orders updated successfully',
+    type: [Order],
+  })
+  async bulkUpdate(
+    @Body() @Body() deleteOrdersDto: DeleteOrdersDto,
+  ): Promise<void> {
+    await this.ordersService.removeMany(deleteOrdersDto.ids);
+  }
+
+  @Delete()
+  @ApiOperation({ summary: 'Soft delete multiple orders' })
+  @ApiResponse({ status: 204, description: 'Orders soft deleted successfully' })
+  @HttpCode(204)
+  async removeMany(@Body() deleteOrdersDto: DeleteOrdersDto): Promise<void> {
+    if (!deleteOrdersDto.ids || deleteOrdersDto.ids.length === 0) {
+      throw new Error('No order IDs provided for deletion');
+    }
+    console.log('Deleting orders with IDs:', deleteOrdersDto);
+    await this.ordersService.removeMany(deleteOrdersDto.ids);
   }
 }

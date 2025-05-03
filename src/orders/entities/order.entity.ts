@@ -68,6 +68,12 @@ export class Order {
   @Column('decimal', { precision: 10, scale: 2 })
   shipping_cost: number;
 
+  @Column({ type: 'timestamp', nullable: true })
+  deleted_at?: Date;
+
+  @Column({ type: 'boolean', default: false })
+  is_deleted: boolean;
+
   @CreateDateColumn()
   created_at: Date;
 
