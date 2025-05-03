@@ -13,6 +13,7 @@ import { Order } from './entities/order.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { OrderStatsDto } from './dto/order-stats.dto';
 
 @ApiTags('orders')
 @Controller('orders')
@@ -37,6 +38,17 @@ export class OrdersController {
   findAll(): Promise<Order[]> {
     console.log('Fetching all orders');
     return this.ordersService.findAll();
+  }
+
+  @Get('stats')
+  @ApiOperation({ summary: 'Get order statistics' })
+  @ApiResponse({
+    status: 200,
+    description: 'Return order statistics',
+    type: OrderStatsDto,
+  })
+  getStats(): Promise<OrderStatsDto> {
+    return this.ordersService.getStats();
   }
 
   @Get(':id')

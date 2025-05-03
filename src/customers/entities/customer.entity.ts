@@ -28,6 +28,15 @@ export class Customer {
   city: string;
 
   @Column({ nullable: true })
+  country: string;
+
+  @Column({ nullable: true })
+  postal_code: string;
+
+  @Column({ nullable: true })
+  state: string;
+
+  @Column({ nullable: true })
   occupation: string;
 
   @CreateDateColumn()

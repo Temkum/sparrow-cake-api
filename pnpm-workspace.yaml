@@ -1,0 +1,7 @@
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - protobufjs
+onlyBuiltDependencies:
+  - '@firebase/util'
+  - '@nestjs/core'
+  - bcrypt
