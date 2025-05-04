@@ -6,12 +6,24 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, QueryFailedError, In } from 'typeorm';
+import {
+  Repository,
+  QueryFailedError,
+  In,
+  FindOptionsWhere,
+  ILike,
+  FindOptionsOrder,
+} from 'typeorm';
 import { Order, OrderStatus } from './entities/order.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CustomersService } from '../customers/customers.service';
 import { Product } from '../products/entities/product.entity';
 import { OrderStatsDto } from './dto/order-stats.dto';
+import { ExportOrdersDto } from './dto/export-orders.dto';
+import { Customer } from '../customers/entities/customer.entity';
+import { stringify } from 'csv-stringify/sync';
+import * as ExcelJS from 'exceljs';
+import PDFDocument from 'pdfkit';
 
 @Injectable()
 export class OrdersService {
@@ -20,6 +32,8 @@ export class OrdersService {
     private readonly orderRepository: Repository<Order>,
     @InjectRepository(Product)
     private readonly productRepository: Repository<Product>,
+    @InjectRepository(Customer)
+    private readonly customerRepository: Repository<Customer>,
     private readonly customersService: CustomersService,
   ) {}
 
@@ -384,5 +398,391 @@ export class OrdersService {
       console.error('Order stats error:', error);
       throw new InternalServerErrorException('A database error occurred');
     }
+  }
+
+  // New export functionality
+  async exportOrders(
+    exportDto: ExportOrdersDto,
+  ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
+    try {
+      // Build query based on filters
+      const where: FindOptionsWhere<Order> = { is_deleted: false };
+
+      // If specific IDs are provided, use them
+      if (exportDto.ids && exportDto.ids.length > 0) {
+        where.id = In(exportDto.ids);
+      }
+
+      // Add search term filter if provided
+      if (exportDto.searchTerm) {
+        where.order_number = ILike(`%${exportDto.searchTerm}%`);
+        // Note: For more complex search across multiple fields,
+        // you may need to use QueryBuilder instead
+      }
+
+      // Add status filter if provided
+      if (exportDto.status) {
+        where.status = exportDto.status;
+      }
+
+      // Set up order by clause
+      const order: FindOptionsOrder<Order> = {};
+      if (exportDto.sortBy) {
+        order[exportDto.sortBy] = exportDto.sortDirection || 'DESC';
+      } else {
+        order.created_at = 'DESC';
+      }
+
+      // Query orders with pagination and filters
+      const [orders] = await this.orderRepository.findAndCount({
+        where,
+        relations: ['customer'],
+        order,
+        take: exportDto.limit || 100,
+        skip: ((exportDto.page || 1) - 1) * (exportDto.limit || 100),
+      });
+
+      // Depending on format, generate the appropriate file
+      switch (exportDto.format) {
+        case 'csv':
+          return this.generateCsv(orders);
+        case 'excel':
+          return this.generateExcel(orders);
+        case 'pdf':
+          return this.generatePdf(orders);
+        default:
+          throw new BadRequestException('Unsupported export format');
+      }
+    } catch (error) {
+      console.error('Error exporting orders:', error);
+      throw new InternalServerErrorException('Failed to export orders');
+    }
+  }
+
+  private async generateCsv(
+    orders: Order[],
+  ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
+    try {
+      // Transform orders to a flat structure suitable for CSV
+      const rows = await Promise.all(
+        orders.map(async (order) => {
+          const customer =
+            order.customer ||
+            (await this.customerRepository.findOne({
+              where: { id: order.customer_id },
+            }));
+
+          // Calculate total from items
+          const totalAmount = Array.isArray(order.items)
+            ? order.items.reduce(
+                (sum, item) =>
+                  sum + (item.total || item.quantity * item.unit_price),
+                0,
+              )
+            : 0;
+
+          return {
+            'Order ID': order.id,
+            'Order Number': order.order_number,
+            Customer: customer?.name || `Customer ${order.customer_id}`,
+            Status: order.status,
+            Currency: order.currency,
+            'Total Amount': totalAmount.toFixed(2),
+            'Shipping Cost':
+              typeof order.shipping_cost === 'string'
+                ? parseFloat(order.shipping_cost).toFixed(2)
+                : order.shipping_cost?.toFixed(2) || '0.00',
+            'Created Date': new Date(order.created_at)
+              .toISOString()
+              .split('T')[0],
+            Country: order.country || '',
+            Address: order.address || '',
+            City: order.city || '',
+            State: order.state || '',
+            Notes: order.notes || '',
+          };
+        }),
+      );
+
+      // Convert to CSV
+      const csvData = stringify(rows, { header: true });
+      const filename = `orders_export_${new Date().toISOString().split('T')[0]}.csv`;
+
+      return {
+        data: Buffer.from(csvData),
+        mimetype: 'text/csv',
+        filename,
+      };
+    } catch (error) {
+      console.error('Error generating CSV:', error);
+      throw new InternalServerErrorException('Failed to generate CSV export');
+    }
+  }
+
+  private async generateExcel(
+    orders: Order[],
+  ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
+    try {
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet('Orders');
+
+      // Define columns
+      worksheet.columns = [
+        { header: 'Order ID', key: 'id', width: 10 },
+        { header: 'Order Number', key: 'orderNumber', width: 15 },
+        { header: 'Customer', key: 'customer', width: 25 },
+        { header: 'Status', key: 'status', width: 15 },
+        { header: 'Currency', key: 'currency', width: 10 },
+        { header: 'Total Amount', key: 'totalAmount', width: 15 },
+        { header: 'Shipping Cost', key: 'shippingCost', width: 15 },
+        { header: 'Created Date', key: 'createdDate', width: 15 },
+        { header: 'Country', key: 'country', width: 15 },
+        { header: 'Address', key: 'address', width: 30 },
+        { header: 'City', key: 'city', width: 15 },
+        { header: 'State', key: 'state', width: 15 },
+        { header: 'Notes', key: 'notes', width: 30 },
+      ];
+
+      // Add header styles
+      worksheet.getRow(1).font = { bold: true };
+      worksheet.getRow(1).fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: 'FFE0E0E0' },
+      };
+
+      // Add order data
+      for (const order of orders) {
+        const customer =
+          order.customer ||
+          (await this.customerRepository.findOne({
+            where: { id: order.customer_id },
+          }));
+
+        // Calculate total from items
+        const totalAmount = Array.isArray(order.items)
+          ? order.items.reduce(
+              (sum, item) =>
+                sum + (item.total || item.quantity * item.unit_price),
+              0,
+            )
+          : 0;
+
+        worksheet.addRow({
+          id: order.id,
+          orderNumber: order.order_number,
+          customer: customer?.name || `Customer ${order.customer_id}`,
+          status: order.status,
+          currency: order.currency,
+          totalAmount: totalAmount,
+          shippingCost:
+            typeof order.shipping_cost === 'string'
+              ? parseFloat(order.shipping_cost)
+              : order.shipping_cost || 0,
+          createdDate: new Date(order.created_at).toISOString().split('T')[0],
+          country: order.country || '',
+          address: order.address || '',
+          city: order.city || '',
+          state: order.state || '',
+          notes: order.notes || '',
+        });
+      }
+
+      // Format number columns
+      worksheet.getColumn('totalAmount').numFmt = '#,##0.00';
+      worksheet.getColumn('shippingCost').numFmt = '#,##0.00';
+
+      // Generate buffer
+      const excelBuffer = await workbook.xlsx.writeBuffer();
+      const buffer = Buffer.from(excelBuffer);
+      const filename = `orders_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+
+      return {
+        data: buffer,
+        mimetype:
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        filename,
+      };
+    } catch (error) {
+      console.error('Error generating Excel:', error);
+      throw new InternalServerErrorException('Failed to generate Excel export');
+    }
+  }
+
+  private async generatePdf(
+    orders: Order[],
+  ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
+    return new Promise(async (resolve, reject) => {
+      try {
+        const buffers: Buffer[] = [];
+        const doc = new PDFDocument({ margin: 50 });
+
+        // Collect PDF data chunks
+        doc.on('data', buffers.push.bind(buffers));
+        doc.on('end', () => {
+          const pdfData = Buffer.concat(buffers);
+          const filename = `orders_export_${new Date().toISOString().split('T')[0]}.pdf`;
+          resolve({
+            data: pdfData,
+            mimetype: 'application/pdf',
+            filename,
+          });
+        });
+
+        // Add title
+        doc.fontSize(20).text('Orders Export', { align: 'center' }).moveDown();
+
+        // Add export date
+        doc
+          .fontSize(10)
+          .text(`Generated on: ${new Date().toLocaleString()}`, {
+            align: 'center',
+          })
+          .moveDown(2);
+
+        // Define table
+        const tableTop = 150;
+        const colWidths = {
+          id: 40,
+          orderNumber: 80,
+          customer: 120,
+          status: 80,
+          totalAmount: 80,
+          date: 80,
+        };
+
+        // Table headers
+        doc.fontSize(10).font('Helvetica-Bold');
+
+        doc.text('ID', 50, tableTop);
+        doc.text('Order #', 50 + colWidths.id, tableTop);
+        doc.text(
+          'Customer',
+          50 + colWidths.id + colWidths.orderNumber,
+          tableTop,
+        );
+        doc.text(
+          'Status',
+          50 + colWidths.id + colWidths.orderNumber + colWidths.customer,
+          tableTop,
+        );
+        doc.text(
+          'Total',
+          50 +
+            colWidths.id +
+            colWidths.orderNumber +
+            colWidths.customer +
+            colWidths.status,
+          tableTop,
+        );
+        doc.text(
+          'Date',
+          50 +
+            colWidths.id +
+            colWidths.orderNumber +
+            colWidths.customer +
+            colWidths.status +
+            colWidths.totalAmount,
+          tableTop,
+        );
+
+        // Draw header line
+        doc
+          .strokeColor('#aaaaaa')
+          .lineWidth(1)
+          .moveTo(50, tableTop + 15)
+          .lineTo(550, tableTop + 15)
+          .stroke();
+
+        let tableRow = tableTop + 25;
+        let pageRowCount = 0;
+        const rowsPerPage = 25; // Approximate
+
+        // Table rows
+        doc.font('Helvetica');
+
+        for (const order of orders) {
+          // Check if we need a new page
+          if (pageRowCount >= rowsPerPage) {
+            doc.addPage();
+            tableRow = 50;
+            pageRowCount = 0;
+          }
+
+          const customer =
+            order.customer ||
+            (await this.customerRepository.findOne({
+              where: { id: order.customer_id },
+            }));
+
+          // Calculate total from items
+          const totalAmount = Array.isArray(order.items)
+            ? order.items.reduce(
+                (sum, item) =>
+                  sum + (item.total || item.quantity * item.unit_price),
+                0,
+              )
+            : 0;
+
+          doc.text(order.id.toString(), 50, tableRow);
+          doc.text(order.order_number, 50 + colWidths.id, tableRow);
+          doc.text(
+            customer?.name || `Customer ${order.customer_id}`,
+            50 + colWidths.id + colWidths.orderNumber,
+            tableRow,
+            { width: colWidths.customer - 10 },
+          );
+          doc.text(
+            order.status,
+            50 + colWidths.id + colWidths.orderNumber + colWidths.customer,
+            tableRow,
+          );
+          doc.text(
+            `${order.currency} ${totalAmount.toFixed(2)}`,
+            50 +
+              colWidths.id +
+              colWidths.orderNumber +
+              colWidths.customer +
+              colWidths.status,
+            tableRow,
+          );
+          doc.text(
+            new Date(order.created_at).toLocaleDateString(),
+            50 +
+              colWidths.id +
+              colWidths.orderNumber +
+              colWidths.customer +
+              colWidths.status +
+              colWidths.totalAmount,
+            tableRow,
+          );
+
+          // Draw row separator
+          doc
+            .strokeColor('#eeeeee')
+            .lineWidth(1)
+            .moveTo(50, tableRow + 15)
+            .lineTo(550, tableRow + 15)
+            .stroke();
+
+          tableRow += 20;
+          pageRowCount++;
+        }
+
+        // Add summary informations
+        doc
+          .fontSize(10)
+          .font('Helvetica-Bold')
+          .text(`Total Orders: ${orders.length}`, 50, tableRow + 15);
+
+        // Finalize the PDF
+        doc.end();
+      } catch (error) {
+        console.error('Error generating PDF:', error);
+        reject(
+          new InternalServerErrorException('Failed to generate PDF export'),
+        );
+      }
+    });
   }
 }

@@ -5,10 +5,15 @@ import { OrdersController } from './orders.controller';
 import { Order } from './entities/order.entity';
 import { CustomersModule } from '../customers/customers.module';
 import { Product } from '../products/entities/product.entity';
+import { Customer } from '../customers/entities/customer.entity';
+import { CustomersService } from '../customers/customers.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, Product]), CustomersModule],
-  providers: [OrdersService],
+  imports: [
+    TypeOrmModule.forFeature([Order, Product, Customer]),
+    CustomersModule,
+  ],
+  providers: [OrdersService, CustomersService],
   controllers: [OrdersController],
   exports: [OrdersService],
 })
