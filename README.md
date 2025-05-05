@@ -32,6 +32,9 @@
 $ npm install
 ```
 
+## Development Guidelines
+Please refer to our [NestJS Guidelines](./nestjs-guidelines.md) when working on this project.
+
 ## Compile and run the project
 
 ```bash
