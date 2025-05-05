@@ -1,0 +1,4 @@
+{
+  "github.copilot.chat.codeGeneration.useWorkspaceSettings": true,
+  "github.copilot.chat.codeGeneration.useProjectInstructions": true
+}
