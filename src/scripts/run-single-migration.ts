@@ -1,12 +1,20 @@
-import AppDataSource from '../config/data-source';
 import * as path from 'path';
 import * as fs from 'fs';
+import dataSource from '../config/data-source';
+
+const AppDataSource = dataSource;
+
+console.log('Running single migration script...', AppDataSource.options);
 
 async function runSingleMigration(migrationName: string) {
-  await AppDataSource.initialize();
-  const queryRunner = AppDataSource.createQueryRunner();
-
   try {
+    console.log('Initializing AppDataSource...');
+    await AppDataSource.initialize();
+    console.log('AppDataSource initialized successfully.');
+
+    const queryRunner = AppDataSource.createQueryRunner();
+    console.log('QueryRunner created.');
+
     const migrationsPath = path.join(__dirname, '../database/migrations');
     const files = fs.readdirSync(migrationsPath);
 
@@ -23,7 +31,8 @@ async function runSingleMigration(migrationName: string) {
     const migrationModulePath = path.join(migrationsPath, migrationFile);
     const migrationModule = await import(migrationModulePath);
 
-    const MigrationClass = migrationModule[migrationName];
+    const MigrationClass =
+      migrationModule[migrationName] || migrationModule.default;
     if (!MigrationClass) {
       throw new Error(
         `Migration class "${migrationName}" not exported from file "${migrationFile}".`,
@@ -35,9 +44,8 @@ async function runSingleMigration(migrationName: string) {
 
     console.log(`✅ Migration "${migrationName}" ran successfully.`);
   } catch (err) {
-    console.error(`❌ Failed to run migration:`, err);
+    console.error('Error during script execution:', err);
   } finally {
-    await queryRunner.release();
     await AppDataSource.destroy();
   }
 }
