@@ -27,7 +27,8 @@
     "reset-node-modules": "rm -rf node_modules/ && pnpm install",
     "release": "standard-version",
     "migration:run": "ts-node src/scripts/run-migration.ts",
-    "single:migration": "ts-node src/scripts/run-single-migration.ts"
+    "single:migration": "ts-node src/scripts/run-single-migration.ts",
+    "watch:entities": "ts-node src/scripts/watch-entities.ts"
   },
   "dependencies": {
     "@neondatabase/serverless": "^0.10.4",

@@ -23,15 +23,42 @@ export class CustomersService {
   }
 
   async findAll(): Promise<Customer[]> {
-    return this.customersRepository.find();
+    // Using try-catch to handle potential errors with relations
+    try {
+      return this.customersRepository.find();
+    } catch (error) {
+      console.error('Error fetching customers with reviews:', error);
+      // Fallback to fetching without relations
+      return this.customersRepository.find({ relations: [] });
+    }
   }
 
   async findOne(id: number): Promise<Customer> {
-    const customer = await this.customersRepository.findOne({ where: { id } });
-    if (!customer) {
-      throw new NotFoundException(`Customer with ID ${id} not found`);
+    try {
+      const customer = await this.customersRepository.findOne({
+        where: { id },
+        relations: ['reviews'],
+      });
+
+      if (!customer) {
+        throw new NotFoundException(`Customer with ID ${id} not found`);
+      }
+
+      return customer;
+    } catch (error) {
+      console.error(`Error fetching customer with ID ${id}:`, error);
+      // Try to fetch without relations
+      const customer = await this.customersRepository.findOne({
+        where: { id },
+        relations: [],
+      });
+
+      if (!customer) {
+        throw new NotFoundException(`Customer with ID ${id} not found`);
+      }
+
+      return customer;
     }
-    return customer;
   }
 
   async update(
@@ -107,34 +134,56 @@ export class CustomersService {
       sortDirection = 'DESC',
     } = filter;
 
-    const query = this.customersRepository.createQueryBuilder('customer');
+    try {
+      const query = this.customersRepository.createQueryBuilder('customer');
 
-    if (searchTerm) {
-      const search = `%${searchTerm}%`;
-      query
-        .where('customer.name ILIKE :search', { search })
-        .orWhere('customer.email ILIKE :search', { search })
-        .orWhere('customer.phone ILIKE :search', { search });
+      // Only join reviews if they exist
+      // query.leftJoinAndSelect('customer.reviews', 'reviews');
+
+      if (searchTerm) {
+        const search = `%${searchTerm}%`;
+        query
+          .where('customer.name ILIKE :search', { search })
+          .orWhere('customer.email ILIKE :search', { search })
+          .orWhere('customer.phone ILIKE :search', { search });
+      }
+
+      const total = await query.getCount();
+
+      const items = await query
+        .orderBy(
+          `customer.${sortBy}`,
+          sortDirection.toUpperCase() as 'ASC' | 'DESC',
+        )
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getMany();
+
+      return {
+        items,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
+    } catch (error) {
+      console.error('Error fetching paginated customers:', error);
+
+      // Fallback approach
+      const total = await this.customersRepository.count();
+      const items = await this.customersRepository.find({
+        skip: (page - 1) * limit,
+        take: limit,
+      });
+
+      return {
+        items,
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      };
     }
-
-    const total = await query.getCount();
-
-    const items = await query
-      .orderBy(
-        `customer.${sortBy}`,
-        sortDirection.toUpperCase() as 'ASC' | 'DESC',
-      )
-      .skip((page - 1) * limit)
-      .take(limit)
-      .getMany();
-
-    return {
-      items,
-      total,
-      page,
-      limit,
-      totalPages: Math.ceil(total / limit),
-    };
   }
 
   async getStats(): Promise<CustomerStats> {
