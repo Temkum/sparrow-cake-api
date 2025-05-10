@@ -8,7 +8,6 @@ import {
 import { User } from '../../users/entities/user.entity';
 import { Product } from '../../products/entities/product.entity';
 import { Customer } from '../../customers/entities/customer.entity';
-import { Exclude } from 'class-transformer';
 
 @Entity('reviews')
 export class Review {
@@ -49,7 +48,6 @@ export class Review {
 
   @ManyToOne(() => Customer, (customer) => customer.reviews, { eager: false })
   @JoinColumn({ name: 'customer_id' })
-  @Exclude({ toPlainOnly: true }) // Prevent circular references in JSON
   customer: Customer; // The customer who submitted the review
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
