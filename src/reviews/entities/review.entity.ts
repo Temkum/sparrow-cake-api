@@ -44,6 +44,7 @@ export class Review {
   user: User; // The user who submitted the review
 
   @ManyToOne(() => Product, (product) => product.reviews, { eager: true })
+  @JoinColumn({ name: 'product_id' })
   product: Product; // The product being reviewed
 
   @ManyToOne(() => Customer, (customer) => customer.reviews, { eager: false })

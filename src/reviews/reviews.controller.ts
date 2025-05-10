@@ -56,8 +56,33 @@ export class ReviewsController {
   @ApiOperation({ summary: 'Get all reviews' })
   @ApiResponse({ status: 200, description: 'Return all reviews' })
   @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 500, description: 'Server error' })
   async getAllReviews() {
-    return this.reviewsService.findAll();
+    console.log('[DEBUG] Fetching all reviews');
+
+    try {
+      const reviews = await this.reviewsService.findAll();
+
+      console.log('ReVIEWS', reviews);
+
+      // Log review details for debugging
+      console.log(`[DEBUG] Found ${reviews.length} reviews`);
+      reviews.forEach((review, index) => {
+        console.log(`[DEBUG] Review #${index + 1}:`);
+        console.log(`  ID: ${review.id}`);
+        console.log(`  Rating: ${review.rating}`);
+        console.log(`  Comment: ${review.comment}`);
+        console.log(`  Product ID: ${review.product?.id}`);
+        console.log(`  Customer ID: ${review.customer?.id}`);
+        console.log(`  Customer Name: ${review.customer?.name}`);
+        console.log(`  Created At: ${review.created_at}`);
+      });
+
+      return reviews;
+    } catch (error) {
+      console.error('[ERROR] Failed to fetch reviews:', error);
+      throw error;
+    }
   }
 
   // update review
