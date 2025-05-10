@@ -58,25 +58,8 @@ export class ReviewsController {
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 500, description: 'Server error' })
   async getAllReviews() {
-    console.log('[DEBUG] Fetching all reviews');
-
     try {
       const reviews = await this.reviewsService.findAll();
-
-      console.log('ReVIEWS', reviews);
-
-      // Log review details for debugging
-      console.log(`[DEBUG] Found ${reviews.length} reviews`);
-      reviews.forEach((review, index) => {
-        console.log(`[DEBUG] Review #${index + 1}:`);
-        console.log(`  ID: ${review.id}`);
-        console.log(`  Rating: ${review.rating}`);
-        console.log(`  Comment: ${review.comment}`);
-        console.log(`  Product ID: ${review.product?.id}`);
-        console.log(`  Customer ID: ${review.customer?.id}`);
-        console.log(`  Customer Name: ${review.customer?.name}`);
-        console.log(`  Created At: ${review.created_at}`);
-      });
 
       return reviews;
     } catch (error) {
@@ -86,7 +69,7 @@ export class ReviewsController {
   }
 
   // update review
-  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can update reviews
+  @UseGuards(AuthGuard('jwt'))
   @Put(':id')
   @ApiOperation({ summary: 'Update a review' })
   @ApiParam({ name: 'id', type: 'number' }) // Parameter description
@@ -101,11 +84,12 @@ export class ReviewsController {
       id,
       updateReviewDto.rating,
       updateReviewDto.comment,
+      updateReviewDto.display,
     );
   }
 
   // Delete a review
-  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can delete reviews
+  @UseGuards(AuthGuard('jwt'))
   @Post(':id/delete')
   @ApiOperation({ summary: 'Delete a review' })
   @ApiParam({ name: 'id', type: 'number' }) // Parameter description

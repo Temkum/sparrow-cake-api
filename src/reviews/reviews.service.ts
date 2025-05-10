@@ -191,6 +191,7 @@ export class ReviewsService {
     id: number,
     rating: number,
     comment: string,
+    display: boolean,
   ): Promise<Review> {
     const review = await this.reviewsRepository.findOne({ where: { id } });
     if (!review) {
@@ -199,6 +200,7 @@ export class ReviewsService {
     review.rating = rating;
     review.comment = comment;
     review.is_edited = true;
+    review.display = display;
     return this.reviewsRepository.save(review);
   }
 
