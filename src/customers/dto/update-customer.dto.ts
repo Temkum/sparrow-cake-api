@@ -1,6 +1,6 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateCustomerDto } from './create-customer.dto';
-import { IsOptional } from 'class-validator';
+import { IsOptional, IsEmail, ValidateIf } from 'class-validator';
 
 export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {
   @IsOptional()
@@ -11,6 +11,13 @@ export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {
 
   // Override the email validation from CreateCustomerDto to make it truly optional
   @IsOptional()
+  // Only validate email if it's not empty
+  @ValidateIf(
+    (o) => o.email !== '' && o.email !== null && o.email !== undefined,
+  )
+  @IsEmail(undefined, {
+    message: 'If provided, email must be a valid email address',
+  })
   email?: string;
 
   @IsOptional()

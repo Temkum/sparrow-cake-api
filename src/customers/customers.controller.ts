@@ -85,10 +85,10 @@ export class CustomersController {
   @UseInterceptors(FileInterceptor('image'))
   update(
     @Param('id') id: string,
-    @Body() updateCustomerDto: UpdateCustomerDto,
+    @Body() customerData: UpdateCustomerDto,
     @UploadedFile() image?: Express.Multer.File,
   ): Promise<Customer> {
-    return this.customersService.updateWithImage(+id, updateCustomerDto, image);
+    return this.customersService.updateWithImage(+id, customerData, image);
   }
 
   @Delete(':id')

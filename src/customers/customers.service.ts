@@ -111,6 +111,11 @@ export class CustomersService {
       updateCustomerDto.image_url = imageUrl;
     }
 
+    // Handle empty email values to avoid unique constraint violations
+    if (updateCustomerDto.email === '') {
+      updateCustomerDto.email = null;
+    }
+
     const updatedCustomer = Object.assign(customer, updateCustomerDto);
     return this.customersRepository.save(updatedCustomer);
   }
