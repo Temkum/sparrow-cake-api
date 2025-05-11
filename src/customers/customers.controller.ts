@@ -8,13 +8,21 @@ import {
   Delete,
   UseGuards,
   Query,
+  UseInterceptors,
+  UploadedFile,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { Customer } from './entities/customer.entity';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import { CustomerFilterDto } from './dto/customer-filter.dto';
 import {
   PaginatedCustomersResponse,
@@ -33,8 +41,13 @@ export class CustomersController {
   @UseGuards(AuthGuard('jwt'))
   @ApiOperation({ summary: 'Create a new customer' })
   @ApiResponse({ status: 201, description: 'Customer created successfully' })
-  create(@Body() createCustomerDto: CreateCustomerDto): Promise<Customer> {
-    return this.customersService.create(createCustomerDto);
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image'))
+  create(
+    @Body() createCustomerDto: CreateCustomerDto,
+    @UploadedFile() image?: Express.Multer.File,
+  ): Promise<Customer> {
+    return this.customersService.createWithImage(createCustomerDto, image);
   }
 
   @Get()
@@ -68,11 +81,14 @@ export class CustomersController {
   @ApiOperation({ summary: 'Update a customer' })
   @ApiResponse({ status: 200, description: 'Customer updated successfully' })
   @ApiResponse({ status: 404, description: 'Customer not found' })
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('image'))
   update(
     @Param('id') id: string,
     @Body() updateCustomerDto: UpdateCustomerDto,
+    @UploadedFile() image?: Express.Multer.File,
   ): Promise<Customer> {
-    return this.customersService.update(+id, updateCustomerDto);
+    return this.customersService.updateWithImage(+id, updateCustomerDto, image);
   }
 
   @Delete(':id')

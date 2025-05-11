@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## 1.3.1 (2025-05-11)
+
+
+### Features
+
+* add image_url field to customers for avatar display in reviews ([1746973907](https://gitlab.com/temkum/sparrow-cakes/commit/1746973907))
+
 ## 1.3.0 (2025-05-10)
 
 

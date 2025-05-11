@@ -42,6 +42,9 @@ export class Customer {
   @Column({ nullable: true })
   occupation: string;
 
+  @Column({ nullable: true })
+  image_url: string;
+
   @OneToMany(() => Review, (review) => review.customer, {
     eager: false,
     cascade: true,

@@ -34,4 +34,8 @@ export class CreateCustomerDto {
   @IsOptional()
   @IsString()
   occupation?: string;
+
+  @IsOptional()
+  @IsString()
+  image_url?: string;
 }
