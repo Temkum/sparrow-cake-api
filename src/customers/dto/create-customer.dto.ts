@@ -1,11 +1,16 @@
-import { IsString, IsOptional, IsEmail } from 'class-validator';
+import { IsString, IsOptional, IsEmail, ValidateIf } from 'class-validator';
 
 export class CreateCustomerDto {
   @IsString()
   name: string;
 
   @IsOptional()
-  @IsEmail()
+  @ValidateIf(
+    (o) => o.email !== '' && o.email !== null && o.email !== undefined,
+  )
+  @IsEmail(undefined, {
+    message: 'If provided, email must be a valid email address',
+  })
   email?: string;
 
   @IsString()
@@ -34,4 +39,8 @@ export class CreateCustomerDto {
   @IsOptional()
   @IsString()
   occupation?: string;
+
+  @IsOptional()
+  @IsString()
+  image_url?: string;
 }

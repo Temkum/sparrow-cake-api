@@ -5,10 +5,16 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Review } from './entities/review.entity';
 import { User } from '../users/entities/user.entity';
 import { Product } from '../products/entities/product.entity';
+import { Customer } from '../customers/entities/customer.entity';
 import { ProductsModule } from '../products/products.module';
+import { CustomersModule } from '../customers/customers.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Review, User, Product]), ProductsModule],
+  imports: [
+    TypeOrmModule.forFeature([Review, User, Product, Customer]),
+    ProductsModule,
+    CustomersModule,
+  ],
   providers: [ReviewsService],
   controllers: [ReviewsController],
   exports: [ReviewsService],
