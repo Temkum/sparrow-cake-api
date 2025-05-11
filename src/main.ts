@@ -9,7 +9,9 @@ import { TypeORMExceptionFilter } from './filters/typeorm-exception.filter';
 async function bootstrap() {
   dotenv.config(); // Load environment variables from .env file
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, {
+    logger: ['error', 'warn', 'debug', 'log'],
+  });
 
   const config = new DocumentBuilder()
     .setTitle('Sparrow Cakes API')
@@ -35,6 +37,8 @@ async function bootstrap() {
       transform: true, // Automatically transform payloads
       transformOptions: {
         enableImplicitConversion: true, // Convert string numbers to numbers
+        excludeExtraneousValues: false, // Keep extra values
+        exposeUnsetFields: false, // Don't expose unset fields
       },
     }),
   );

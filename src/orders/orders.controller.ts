@@ -70,7 +70,6 @@ export class OrdersController {
   @ApiOperation({ summary: 'Get all orders' })
   @ApiResponse({ status: 200, description: 'Return all orders', type: [Order] })
   findAll(): Promise<Order[]> {
-    console.log('Fetching all orders');
     return this.ordersService.findAll();
   }
 

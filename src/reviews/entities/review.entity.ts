@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Product } from '../../products/entities/product.entity';
+import { Customer } from '../../customers/entities/customer.entity';
 
 @Entity('reviews')
 export class Review {
@@ -42,7 +43,12 @@ export class Review {
   user: User; // The user who submitted the review
 
   @ManyToOne(() => Product, (product) => product.reviews, { eager: true })
+  @JoinColumn({ name: 'product_id' })
   product: Product; // The product being reviewed
+
+  @ManyToOne(() => Customer, (customer) => customer.reviews, { eager: false })
+  @JoinColumn({ name: 'customer_id' })
+  customer: Customer; // The customer who submitted the review
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   created_at: Date;

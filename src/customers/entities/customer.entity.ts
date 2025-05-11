@@ -5,7 +5,10 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   DeleteDateColumn,
+  OneToMany,
 } from 'typeorm';
+import { Review } from '../../reviews/entities/review.entity';
+import { Type } from 'class-transformer';
 
 @Entity('customers')
 export class Customer {
@@ -38,6 +41,16 @@ export class Customer {
 
   @Column({ nullable: true })
   occupation: string;
+
+  @Column({ nullable: true })
+  image_url: string;
+
+  @OneToMany(() => Review, (review) => review.customer, {
+    eager: false,
+    cascade: true,
+  })
+  @Type(() => Review)
+  reviews: Review[];
 
   @CreateDateColumn()
   created_at: Date;

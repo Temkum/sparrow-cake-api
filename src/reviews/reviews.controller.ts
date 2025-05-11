@@ -5,7 +5,6 @@ import {
   Param,
   Body,
   UseGuards,
-  Request,
   Put,
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
@@ -21,7 +20,7 @@ import {
 } from '@nestjs/swagger';
 import { UpdateReviewDto } from './dto/update-review.dto';
 
-@ApiTags('reviews') // Group all review endpoints under a single tag
+@ApiTags('reviews')
 @Controller('reviews')
 export class ReviewsController {
   constructor(
@@ -32,57 +31,72 @@ export class ReviewsController {
   // Create a review for a specific product
   @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can submit reviews
   @Post()
-  @ApiOperation({ summary: 'Create a new review' }) // Endpoint description
+  @ApiOperation({ summary: 'Create a new review' })
   @ApiBody({ type: CreateReviewDto }) // Request body schema
   @ApiResponse({ status: 201, description: 'Review created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
-  async createReview(
-    @Body() createReviewDto: CreateReviewDto,
-    @Request() req: any,
-  ) {
-    const user = req.user; // The authenticated user
-    return this.reviewsService.createReview(createReviewDto, user);
+  async createReview(@Body() createReviewDto: CreateReviewDto) {
+    return this.reviewsService.createReview(createReviewDto);
   }
 
   // Get all reviews for a specific product
   @Get('product/:productId')
-  async getReviews(@Param('productId') productId: number) {
+  @ApiOperation({ summary: 'Get all reviews for a product' })
+  @ApiParam({ name: 'productId', type: 'number' })
+  @ApiResponse({
+    status: 200,
+    description: 'Return all reviews for the product',
+  })
+  async getReviewsForProduct(@Param('productId') productId: number) {
     return this.reviewsService.getReviewsForProduct(productId);
   }
 
   // get all reviews
   @Get()
-  @ApiOperation({ summary: 'Get all reviews' }) // Endpoint description
+  @ApiOperation({ summary: 'Get all reviews' })
   @ApiResponse({ status: 200, description: 'Return all reviews' })
   @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 500, description: 'Server error' })
   async getAllReviews() {
-    return this.reviewsService.findAll();
+    try {
+      const reviews = await this.reviewsService.findAll();
+
+      return reviews;
+    } catch (error) {
+      console.error('[ERROR] Failed to fetch reviews:', error);
+      throw error;
+    }
   }
 
   // update review
-  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can update reviews
+  @UseGuards(AuthGuard('jwt'))
   @Put(':id')
-  @ApiOperation({ summary: 'Update a review' }) // Endpoint description
+  @ApiOperation({ summary: 'Update a review' })
   @ApiParam({ name: 'id', type: 'number' }) // Parameter description
   @ApiBody({ type: UpdateReviewDto }) // Request body schema
+  @ApiResponse({ status: 200, description: 'Review updated successfully' })
+  @ApiResponse({ status: 404, description: 'Review not found' })
   async updateReview(
     @Param('id') id: number,
-    @Body() updateReviewDto: CreateReviewDto,
+    @Body() updateData: UpdateReviewDto,
   ) {
     return this.reviewsService.updateReview(
       id,
-      updateReviewDto.rating,
-      updateReviewDto.comment,
+      updateData.rating,
+      updateData.comment,
+      updateData.display,
+      updateData.product_id,
+      updateData.customer_id,
     );
   }
 
   // Delete a review
-  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can delete reviews
+  @UseGuards(AuthGuard('jwt'))
   @Post(':id/delete')
-  @ApiOperation({ summary: 'Delete a review' }) // Endpoint description
+  @ApiOperation({ summary: 'Delete a review' })
   @ApiParam({ name: 'id', type: 'number' }) // Parameter description
   @ApiResponse({ status: 200, description: 'Review deleted successfully' })
-  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 404, description: 'Review not found' })
   async deleteReview(@Param('id') id: number) {
     return this.reviewsService.deleteReview(id);
   }
@@ -92,8 +106,19 @@ export class ReviewsController {
   @ApiOperation({ summary: 'Get a review by ID' }) // Endpoint description
   @ApiParam({ name: 'id', type: 'number' }) // Parameter description
   @ApiResponse({ status: 200, description: 'Return the review' })
-  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 404, description: 'Review not found' })
   async getReviewById(@Param('id') id: number) {
     return this.reviewsService.findOne(id);
+  }
+
+  @Get('customer/:customerId')
+  @ApiOperation({ summary: 'Get all reviews for a customer' })
+  @ApiParam({ name: 'customerId', type: 'number' })
+  @ApiResponse({
+    status: 200,
+    description: 'Return all reviews for the customer',
+  })
+  async getReviewsForCustomer(@Param('customerId') customerId: number) {
+    return this.reviewsService.getReviewsForCustomer(customerId);
   }
 }
