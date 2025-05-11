@@ -132,6 +132,7 @@ export class ReviewsService {
         name: customer.name,
         email: customer.email,
         phone: customer.phone,
+        image_url: customer.image_url,
       } as Customer;
 
       // Apply the simplified customer to each review
@@ -173,8 +174,14 @@ export class ReviewsService {
 
             if (customer) {
               // Create a clean customer object with only necessary fields
-              const { id, name, email, phone } = customer;
-              review.customer = { id, name, email, phone } as Customer;
+              const { id, name, email, phone, image_url } = customer;
+              review.customer = {
+                id,
+                name,
+                email,
+                phone,
+                image_url,
+              } as Customer;
             }
           }
           return review;
@@ -192,15 +199,34 @@ export class ReviewsService {
     rating: number,
     comment: string,
     display: boolean,
+    product_id: number,
+    customer_id: number,
   ): Promise<Review> {
-    const review = await this.reviewsRepository.findOne({ where: { id } });
+    // Find the review with relations to ensure product and customer are loaded
+    const review = await this.reviewsRepository.findOne({
+      where: { id },
+      relations: ['product', 'customer'],
+    });
+
     if (!review) {
       throw new NotFoundException('Review not found');
     }
+
+    // Update basic properties
     review.rating = rating;
     review.comment = comment;
     review.is_edited = true;
     review.display = display;
+
+    // Create references to product and customer instead of trying to modify them directly
+    if (product_id) {
+      review.product = { id: product_id } as Product;
+    }
+
+    if (customer_id) {
+      review.customer = { id: customer_id } as Customer;
+    }
+
     return this.reviewsRepository.save(review);
   }
 
@@ -225,8 +251,14 @@ export class ReviewsService {
 
         if (customer) {
           // Create a clean customer object with only necessary fields
-          const { id, name, email, phone } = customer;
-          review.customer = { id, name, email, phone } as Customer;
+          const { id, name, email, phone, image_url } = customer;
+          review.customer = {
+            id,
+            name,
+            email,
+            phone,
+            image_url,
+          } as Customer;
         }
       }
 

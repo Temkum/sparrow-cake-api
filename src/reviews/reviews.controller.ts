@@ -78,13 +78,15 @@ export class ReviewsController {
   @ApiResponse({ status: 404, description: 'Review not found' })
   async updateReview(
     @Param('id') id: number,
-    @Body() updateReviewDto: UpdateReviewDto,
+    @Body() updateData: UpdateReviewDto,
   ) {
     return this.reviewsService.updateReview(
       id,
-      updateReviewDto.rating,
-      updateReviewDto.comment,
-      updateReviewDto.display,
+      updateData.rating,
+      updateData.comment,
+      updateData.display,
+      updateData.product_id,
+      updateData.customer_id,
     );
   }
 
