@@ -1,6 +1,8 @@
 import { MigrationInterface, QueryRunner, TableColumn } from 'typeorm';
 
-export class AddImageUrlToCustomers1746973907 implements MigrationInterface {
+export class AddImageUrlToCustomers1683849600000 implements MigrationInterface {
+  name = 'AddImageUrlToCustomers1683849600000';
+
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.addColumn(
       'customers',

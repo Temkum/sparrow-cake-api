@@ -5,8 +5,7 @@ import {
 } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { ConfigModule } from '@nestjs/config';
-import configuration from './config/database.config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { UsersModule } from './users/users.module';
 import { AuthModule } from './auth/auth.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -26,25 +25,25 @@ import { EmailModule } from './email/email.module';
 import { CustomersModule } from './customers/customers.module';
 import { OrdersModule } from './orders/orders.module';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { getEnvConfig, getDatabaseConfig } from './config/env.config';
 
 @Module({
   imports: [
+    // Load environment variables based on NODE_ENV
     ConfigModule.forRoot({
-      load: [configuration],
       isGlobal: true,
-      envFilePath: '.env',
+      load: [getEnvConfig],
+      envFilePath:
+        process.env.NODE_ENV === 'production' ? '.env.production' : '.env',
     }),
     UsersModule,
     AuthModule,
-    TypeOrmModule.forRoot({
-      type: 'postgres',
-      host: process.env.DB_HOST,
-      port: parseInt(process.env.DB_PORT, 10) || 5432,
-      username: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      synchronize: false, // set to false in production
-      autoLoadEntities: true, // Automatically load entities, you can opt to be explicit
+    // Configure TypeORM with environment-specific settings
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) =>
+        getDatabaseConfig(configService),
     }),
     ProductsModule,
     CategoriesModule,
