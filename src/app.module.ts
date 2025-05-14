@@ -34,7 +34,9 @@ import { getEnvConfig, getDatabaseConfig } from './config/env.config';
       isGlobal: true,
       load: [getEnvConfig],
       envFilePath:
-        process.env.NODE_ENV === 'production' ? '.env.production' : '.env',
+        process.env.NODE_ENV === 'production'
+          ? '.env.production'
+          : '.env.development',
     }),
     UsersModule,
     AuthModule,

@@ -184,6 +184,7 @@ export class ReviewsService {
               } as Customer;
             }
           }
+          console.log(typeof review);
           return review;
         }),
       );

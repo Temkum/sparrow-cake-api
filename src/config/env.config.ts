@@ -11,7 +11,7 @@ export function loadEnvFile(): Record<string, string> {
   const nodeEnv = process.env.NODE_ENV || 'development';
   const envFilePath = path.resolve(
     process.cwd(),
-    nodeEnv === 'production' ? '.env.production' : '.env',
+    nodeEnv === 'production' ? '.env.production' : '.env.development',
   );
 
   // Check if the file exists
@@ -43,16 +43,42 @@ export const getDatabaseConfig = (configService: ConfigService) => {
   const nodeEnv = configService.get('NODE_ENV') || 'development';
   const isProduction = nodeEnv === 'production';
 
-  return {
-    type: 'postgres' as const,
-    url: configService.get('DATABASE_URL'),
-    ssl: isProduction ? { rejectUnauthorized: false } : false,
-    synchronize: false, // Always false in production
-    autoLoadEntities: true,
-    logging: !isProduction,
-    migrations: [__dirname + '/../database/migrations/*{.ts,.js}'],
-    migrationsRun: configService.get('RUN_MIGRATIONS') === 'true',
-  };
+  // Use different database connection settings based on environment
+  if (isProduction) {
+    // Production environment - use Neon database URL
+    return {
+      type: 'postgres' as const,
+      url: configService.get('DATABASE_URL'),
+      ssl: { rejectUnauthorized: false },
+      synchronize: false, // Always false in production
+      autoLoadEntities: true,
+      logging: false,
+      migrations: [__dirname + '/../database/migrations/*{.ts,.js}'],
+      migrationsRun: configService.get('RUN_MIGRATIONS') === 'true',
+    };
+  } else {
+    // Development environment - use local database credentials
+    console.log('Using local development database with credentials:');
+    console.log(`Host: ${configService.get('DB_HOST') || 'localhost'}`);
+    console.log(`Database: ${configService.get('DB_NAME') || 'sparrow_cakes'}`);
+    console.log(`User: ${configService.get('DB_USER') || 'postgres'}`);
+
+    return {
+      type: 'postgres' as const,
+      host: configService.get('DB_HOST') || 'localhost',
+      port: parseInt(configService.get('DB_PORT') || '5432', 10),
+      username: configService.get('DB_USER') || 'postgres',
+      password: configService.get('DB_PASSWORD') || 'postgres@24',
+      database: configService.get('DB_NAME') || 'sparrow_cakes',
+      ssl: false,
+      // Disable synchronize to prevent schema conflicts
+      synchronize: false,
+      autoLoadEntities: true,
+      logging: true,
+      migrations: [__dirname + '/../database/migrations/*{.ts,.js}'],
+      migrationsRun: false,
+    };
+  }
 };
 
 /**
