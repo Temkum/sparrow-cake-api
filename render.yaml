@@ -5,18 +5,18 @@ services:
     plan: free
     buildCommand: |
       npm install -g pnpm @nestjs/cli
-      mkdir -p dist
-      chmod -R 777 dist
       pnpm install --frozen-lockfile
-      NODE_ENV=production pnpm run build
-    startCommand: NODE_OPTIONS="--max-old-space-size=512 --optimize-for-size --max_old_space_size=512 --gc_interval=100" pnpm run start:prod
+      pnpm run build
+    startCommand: pnpm run start:prod
     envVars:
       - key: DATABASE_URL
-        value: $DATABASE_URL
+        # Render will inject the value from the dashboard or environment
       - key: NODE_ENV
         value: production
       - key: NODE_OPTIONS
         value: --max-old-space-size=512 --optimize-for-size --max_old_space_size=512 --gc_interval=100
       - key: FIREBASE_SERVICE_ACCOUNT
         sync: false
+      - key: PORT
+        value: 10000 # Render sets PORT, but you can set a default; your app should use process.env.PORT
     autoDeploy: true
