@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: sparrow-cakes-backend
+    env: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - key: DATABASE_URL
+        value: $DATABASE_URL
+      - key: NODE_ENV
+        value: production
+    autoDeploy: true

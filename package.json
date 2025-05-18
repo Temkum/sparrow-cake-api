@@ -11,7 +11,7 @@
     "start": "nest start",
     "dev": "NODE_ENV=development nest start --watch --preserveWatchOutput",
     "start:debug": "nest start --debug --watch",
-    "start:prod": "node dist/src/main",
+    "start:prod": "NODE_ENV=production node --max-old-space-size=512 dist/src/main",
     "prestart:prod": "pnpm run build",
     "deploy:prod": "pnpm run build && pnpm run start:prod",
     "migration:run:prod": "NODE_ENV=production ts-node src/scripts/run-migration.ts",

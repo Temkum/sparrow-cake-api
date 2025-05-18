@@ -18,17 +18,20 @@ async function bootstrap() {
     logger: ['error', 'warn', 'debug', 'log'],
   });
 
-  const config = new DocumentBuilder()
-    .setTitle('Sparrow Cakes API')
-    .setDescription('API documentation for Cakes By Sparrow backend')
-    .setVersion('1.0')
-    .addTag('cakes')
-    .build();
+  // Only enable Swagger documentation in development mode
+  if (nodeEnv === 'development') {
+    const config = new DocumentBuilder()
+      .setTitle('Sparrow Cakes API')
+      .setDescription('API documentation for Cakes By Sparrow backend')
+      .setVersion('1.0')
+      .addTag('cakes')
+      .build();
 
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('/api-docs', app, document, {
-    jsonDocumentUrl: '/api-docs.json',
-  });
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('/api-docs', app, document, {
+      jsonDocumentUrl: '/api-docs.json',
+    });
+  }
 
   app.useGlobalPipes(new ValidationPipe()); // Enable validation pipe
 
