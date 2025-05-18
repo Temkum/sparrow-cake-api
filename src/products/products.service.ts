@@ -52,6 +52,7 @@ export class ProductsService {
       query.where([
         { name: ILike(`%${searchTerm}%`) },
         { description: ILike(`%${searchTerm}%`) },
+        { created_at: ILike(`%${searchTerm}`) },
       ]);
     }
 

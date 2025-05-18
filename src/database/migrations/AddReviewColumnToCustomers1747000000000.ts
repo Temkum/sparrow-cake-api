@@ -1,7 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddReviewColumnToCustomers implements MigrationInterface {
-  name = 'AddReviewColumnToCustomers';
+export class AddReviewColumnToCustomers1747000000000
+  implements MigrationInterface
+{
+  name = 'AddReviewColumnToCustomers1747000000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     // Add customer_id column to reviews table if it doesn't exist
