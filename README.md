@@ -26,27 +26,122 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
-## Project setup
+## Project Setup
+
+You can run this project either directly on your machine or using Docker.
+
+### Local Setup
 
 ```bash
-$ npm install
+$ pnpm install
 ```
+
+### Docker Setup
+
+The project includes Docker configurations for both development and production environments.
+
+#### Prerequisites
+- Docker
+- Docker Compose
+
+#### Development with Docker
+
+1. Start the development environment:
+```bash
+docker compose up
+```
+This will:
+- Start the NestJS application in watch mode
+- Create a PostgreSQL database with the correct credentials
+- Mount your local code for hot-reloading
+- Expose the API on port 3000
+
+2. Stop the development environment:
+```bash
+docker compose down
+```
+
+3. To remove all data (including database):
+```bash
+docker compose down -v
+```
+
+#### Production with Docker
+
+1. Build the production image:
+```bash
+docker build --target production -t sparrow-cakes-api .
+```
+
+2. Run the production container:
+```bash
+docker run -p 3000:3000 -e DATABASE_URL=your_db_url sparrow-cakes-api
+```
+
+### Environment Management
+
+The application uses different environment configurations:
+
+- Development: Uses local PostgreSQL with credentials from .env
+- Production: Uses environment variables set in deployment platform
 
 ## Development Guidelines
 Please refer to our [NestJS Guidelines](./nestjs-guidelines.md) when working on this project.
 
-## Compile and run the project
+## Running Without Docker
 
 ```bash
-# development
-$ npm run start
+# development mode
+$ pnpm run start:dev
 
-# watch mode
-$ npm run dev
+# debug mode
+$ pnpm run start:debug
 
 # production mode
-$ npm run start:prod
+$ pnpm run start:prod
 ```
+
+## Deployment
+
+The application can be deployed in multiple ways:
+
+### 1. Render.com (Recommended)
+
+The project includes a `render.yaml` configuration file for easy deployment to Render.com:
+- Automatically builds and deploys from your GitHub repository
+- Sets up environment variables
+- Handles SSL certificates
+- Provides automatic scaling
+
+### 2. Docker Deployment
+
+For custom hosting platforms that support Docker:
+
+1. Build the production image:
+```bash
+docker build --target production -t sparrow-cakes-api .
+```
+
+2. Push to your container registry:
+```bash
+docker tag sparrow-cakes-api your-registry/sparrow-cakes-api
+docker push your-registry/sparrow-cakes-api
+```
+
+3. On your server, pull and run the container:
+```bash
+docker run -d \
+  -p 3000:3000 \
+  -e DATABASE_URL=your_db_url \
+  -e NODE_ENV=production \
+  your-registry/sparrow-cakes-api
+```
+
+### Environment Variables
+
+Make sure to set these environment variables in production:
+- `DATABASE_URL`: Your PostgreSQL connection string
+- `NODE_ENV`: Set to 'production'
 
 ## Run tests
 
