@@ -5,6 +5,8 @@ services:
     plan: free
     buildCommand: |
       npm install -g pnpm @nestjs/cli
+      mkdir -p dist
+      chmod -R 777 dist
       pnpm install --frozen-lockfile
       NODE_ENV=production pnpm run build
     startCommand: NODE_OPTIONS="--max-old-space-size=512 --optimize-for-size --max_old_space_size=512 --gc_interval=100" pnpm run start:prod
@@ -15,4 +17,6 @@ services:
         value: production
       - key: NODE_OPTIONS
         value: --max-old-space-size=512 --optimize-for-size --max_old_space_size=512 --gc_interval=100
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
     autoDeploy: true

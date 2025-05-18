@@ -19,20 +19,31 @@ FROM base as builder
 ARG NODE_ENV=production
 ENV NODE_ENV=${NODE_ENV}
 
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nestjs && \
+    chown -R nestjs:nodejs /app
+
 # Copy package files
-COPY package.json pnpm-lock.yaml ./
+COPY --chown=nestjs:nodejs package.json pnpm-lock.yaml ./
 # Copy TypeScript configuration
-COPY tsconfig*.json ./
+COPY --chown=nestjs:nodejs tsconfig*.json ./
 # Install dependencies with frozen lockfile
+USER nestjs
 RUN pnpm install --frozen-lockfile
 # Copy source code
-COPY src/ ./src/
+COPY --chown=nestjs:nodejs src/ ./src/
 # Build the application with production optimizations
 RUN pnpm run build
 
 # Production stage
 FROM node:20-slim as production
 WORKDIR /app
+
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nestjs && \
+    chown -R nestjs:nodejs /app
 
 # Install only necessary global packages
 RUN npm install -g pnpm
@@ -42,17 +53,13 @@ ENV NODE_ENV=production
 ENV NODE_OPTIONS="--max-old-space-size=512"
 
 # Copy package files
-COPY package.json pnpm-lock.yaml ./
+COPY --chown=nestjs:nodejs package.json pnpm-lock.yaml ./
 # Install production dependencies with frozen lockfile
+USER nestjs
 RUN pnpm install --prod --frozen-lockfile
 
 # Copy built application
-COPY --from=builder /app/dist ./dist
-
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nestjs
-USER nestjs
+COPY --chown=nestjs:nodejs --from=builder /app/dist ./dist
 
 EXPOSE 3000
 
