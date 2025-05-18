@@ -2,8 +2,8 @@
 FROM node:20-slim as base
 WORKDIR /app
 
-# Install pnpm
-RUN npm install -g pnpm
+# Install pnpm and NestJS CLI
+RUN npm install -g pnpm @nestjs/cli
 
 # Development stage
 FROM base as development

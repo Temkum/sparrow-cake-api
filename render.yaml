@@ -4,7 +4,7 @@ services:
     env: node
     plan: free
     buildCommand: |
-      npm install -g pnpm
+      npm install -g pnpm @nestjs/cli
       pnpm install
       pnpm run build
     startCommand: NODE_OPTIONS="--max-old-space-size=512" pnpm run start:prod
