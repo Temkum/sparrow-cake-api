@@ -1,13 +1,18 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import * as dotenv from 'dotenv';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
 import { urlencoded, json } from 'express';
 import { TypeORMExceptionFilter } from './filters/typeorm-exception.filter';
+import { loadEnvFile } from './config/env.config';
 
 async function bootstrap() {
-  dotenv.config(); // Load environment variables from .env file
+  // Load environment variables based on NODE_ENV
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  console.log(`Starting application in ${nodeEnv} mode`);
+
+  // Load environment variables from appropriate .env file
+  loadEnvFile();
 
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'debug', 'log'],
@@ -45,7 +50,8 @@ async function bootstrap() {
 
   app.useGlobalFilters(new TypeORMExceptionFilter());
 
-  await app.listen(5000);
+  const port = process.env.PORT || 5000;
+  await app.listen(port);
 }
 
 bootstrap();

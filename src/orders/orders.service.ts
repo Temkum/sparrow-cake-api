@@ -123,11 +123,12 @@ export class OrdersService {
   }
 
   async findAll(): Promise<Order[]> {
-    return await this.orderRepository.find({
+    const data = await this.orderRepository.find({
       where: { is_deleted: false },
       relations: ['customer'],
       order: { created_at: 'DESC' },
     });
+    return data;
   }
 
   async findOne(id: number): Promise<Order> {
