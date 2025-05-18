@@ -38,7 +38,10 @@
     "release": "standard-version",
     "migration:run": "ts-node src/scripts/run-migration.ts",
     "single:migration": "ts-node src/scripts/run-single-migration.ts",
-    "watch:entities": "ts-node src/scripts/watch-entities.ts"
+    "watch:entities": "ts-node src/scripts/watch-entities.ts",
+    "docker:prepare": "npm install -g pnpm && pnpm install",
+    "docker:prod": "pnpm install --prod --frozen-lockfile",
+    "postinstall": "pnpm install --no-frozen-lockfile"
   },
   "dependencies": {
     "@nestjs/cli": "^10.0.0",
@@ -126,5 +129,9 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
   }
 }

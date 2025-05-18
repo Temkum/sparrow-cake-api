@@ -1,50 +1,35 @@
-# Base stage
-FROM node:20-slim as base
+# Stage 1: Base image with pnpm
+FROM node:18-alpine AS base
 WORKDIR /app
-
-# Install pnpm (Nest CLI is now a dev dependency)
 RUN npm install -g pnpm
 
-# Development stage
-FROM base as development
+# Stage 2: Install all dependencies (including devDependencies)
+FROM base AS dependencies
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install
-COPY . .
-EXPOSE 3000
-CMD ["pnpm", "run", "start:dev"]
-
-# Build stage
-FROM base as builder
-ARG NODE_ENV=production
-ENV NODE_ENV=${NODE_ENV}
-
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nestjs && \
-    chown -R nestjs:nodejs /app
-
-COPY --chown=nestjs:nodejs package.json pnpm-lock.yaml ./
-COPY --chown=nestjs:nodejs tsconfig*.json ./
-USER nestjs
 RUN pnpm install --frozen-lockfile
-COPY --chown=nestjs:nodejs src/ ./src/
+
+# Stage 3: Build the application
+FROM base AS builder
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY . .
 RUN pnpm run build
 
-# Production stage
-FROM node:20-slim as production
+# Stage 4: Production image
+FROM node:18-alpine AS production
 WORKDIR /app
 
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nestjs && \
-    chown -R nestjs:nodejs /app
-
-ENV NODE_ENV=production
-ENV NODE_OPTIONS="--max-old-space-size=512"
-
-COPY --chown=nestjs:nodejs package.json pnpm-lock.yaml ./
-USER nestjs
+# Install production dependencies only
+COPY --chown=node:node package.json pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile
-COPY --chown=nestjs:nodejs --from=builder /app/dist ./dist
 
+# Copy built application from builder
+COPY --chown=node:node --from=builder /app/dist ./dist
+
+# Security best practices
+USER node
+ENV NODE_ENV=production
+ENV PORT=3000
 EXPOSE 3000
-CMD ["pnpm", "run", "start:prod"]
+
+# Corrected entrypoint - adjust if your main file is in a different location
+CMD ["node", "dist/main.js"]
