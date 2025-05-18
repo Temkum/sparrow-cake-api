@@ -20,6 +20,7 @@ services:
       - DB_USER=postgres
       - DB_PASSWORD=postgres@24
       - DB_NAME=sparrow_cakes
+      - FIREBASE_SERVICE_ACCOUNT=${FIREBASE_SERVICE_ACCOUNT}
 
   postgres:
     container_name: sparrow-cakes-db

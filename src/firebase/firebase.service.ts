@@ -1,13 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import * as admin from 'firebase-admin';
-import * as serviceAccount from '../../serviceAccountKey.json';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class FirebaseService {
   private firestore: admin.firestore.Firestore;
 
-  constructor() {
+  constructor(private configService: ConfigService) {
     if (!admin.apps.length) {
+      const serviceAccount = JSON.parse(
+        this.configService.get<string>('FIREBASE_SERVICE_ACCOUNT', '{}'),
+      );
+
       admin.initializeApp({
         credential: admin.credential.cert(
           serviceAccount as admin.ServiceAccount,
