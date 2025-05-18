@@ -50,7 +50,7 @@ async function bootstrap() {
 
   app.useGlobalFilters(new TypeORMExceptionFilter());
 
-  const port = process.env.PORT || 5001;
+  const port = process.env.PORT || 4000;
   await app.listen(port);
 }
 
