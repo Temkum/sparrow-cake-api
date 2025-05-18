@@ -15,15 +15,24 @@ CMD ["pnpm", "run", "start:dev"]
 
 # Build stage
 FROM base as builder
+# Copy package files
 COPY package.json pnpm-lock.yaml ./
+# Copy TypeScript configuration
+COPY tsconfig*.json ./
+# Install dependencies
 RUN pnpm install
-COPY . .
+# Copy source code
+COPY src/ ./src/
+# Build the application
 RUN pnpm run build
 
 # Production stage
 FROM base as production
+# Copy package files
 COPY package.json pnpm-lock.yaml ./
+# Install production dependencies
 RUN pnpm install --prod
+# Copy built application
 COPY --from=builder /app/dist ./dist
 EXPOSE 3000
 
