@@ -131,6 +131,7 @@
 ## Code Examples
 
 ### Module Structure
+
 ```typescript
 @Module({
   imports: [
@@ -161,6 +162,7 @@ export class UsersModule {}
 ```
 
 ### Service Implementation
+
 ```typescript
 @Injectable()
 export class UsersService {
@@ -180,17 +182,19 @@ export class UsersService {
       const existingUser = await this.userRepository.findOne({
         where: { email: dto.email },
       });
-      
+
       if (existingUser) {
-        throw new ConflictException(`User with email ${dto.email} already exists`);
+        throw new ConflictException(
+          `User with email ${dto.email} already exists`,
+        );
       }
-      
+
       const user = this.userRepository.create(dto);
       const savedUser = await this.userRepository.save(user);
-      
+
       // Emit user created event
       this.eventEmitter.emit('user.created', savedUser);
-      
+
       return savedUser;
     } catch (error) {
       this.logger.error(`Failed to create user: ${error.message}`, error.stack);
@@ -205,7 +209,7 @@ export class UsersService {
     try {
       const cacheKey = `user:${id}`;
       const cachedUser = await this.cacheManager.get<UserEntity>(cacheKey);
-      
+
       if (cachedUser) {
         this.logger.debug(`Cache hit for user ${id}`);
         return cachedUser;
@@ -215,59 +219,68 @@ export class UsersService {
         where: { id },
         relations: ['profile', 'roles'],
       });
-      
+
       if (!user) {
         throw new NotFoundException(`User with ID ${id} not found`);
       }
 
       const cacheTtl = this.configService.get('USER_CACHE_TTL', 300);
       await this.cacheManager.set(cacheKey, user, cacheTtl);
-      
+
       return user;
     } catch (error) {
-      this.logger.error(`Failed to get user ${id}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to get user ${id}: ${error.message}`,
+        error.stack,
+      );
       if (error instanceof NotFoundException) {
         throw error;
       }
       throw new InternalServerErrorException('Failed to retrieve user');
     }
   }
-  
+
   async updateUser(id: string, dto: UpdateUserDto): Promise<UserEntity> {
     const user = await this.getUser(id);
-    
+
     // Apply updates
     Object.assign(user, dto);
-    
+
     try {
       const updatedUser = await this.userRepository.save(user);
-      
+
       // Invalidate cache
       await this.cacheManager.del(`user:${id}`);
-      
+
       // Emit event
       this.eventEmitter.emit('user.updated', updatedUser);
-      
+
       return updatedUser;
     } catch (error) {
-      this.logger.error(`Failed to update user ${id}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to update user ${id}: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to update user');
     }
   }
-  
+
   async deleteUser(id: string): Promise<void> {
     const user = await this.getUser(id);
-    
+
     try {
       await this.userRepository.softRemove(user);
-      
+
       // Invalidate cache
       await this.cacheManager.del(`user:${id}`);
-      
+
       // Emit event
       this.eventEmitter.emit('user.deleted', { id });
     } catch (error) {
-      this.logger.error(`Failed to delete user ${id}: ${error.message}`, error.stack);
+      this.logger.error(
+        `Failed to delete user ${id}: ${error.message}`,
+        error.stack,
+      );
       throw new InternalServerErrorException('Failed to delete user');
     }
   }
@@ -275,6 +288,7 @@ export class UsersService {
 ```
 
 ### Controller Implementation
+
 ```typescript
 @Controller('users')
 @ApiTags('users')
@@ -309,7 +323,7 @@ export class UsersController {
     const user = await this.usersService.getUser(id);
     return new UserResponseDto(user);
   }
-  
+
   @Patch(':id')
   @ApiOperation({ summary: 'Update user' })
   @ApiOkResponse({ type: UserResponseDto })
@@ -325,11 +339,11 @@ export class UsersController {
     if (req.user.role !== 'admin' && req.user.id !== id) {
       throw new ForbiddenException('You can only update your own profile');
     }
-    
+
     const user = await this.usersService.updateUser(id, updateUserDto);
     return new UserResponseDto(user);
   }
-  
+
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user' })
   @ApiNoContentResponse({ description: 'User successfully deleted' })
@@ -340,7 +354,7 @@ export class UsersController {
   async deleteUser(@Param('id') id: string): Promise<void> {
     await this.usersService.deleteUser(id);
   }
-  
+
   @Get()
   @ApiOperation({ summary: 'Get all users with pagination' })
   @ApiOkResponse({ type: PaginatedResponseDto })
@@ -350,21 +364,22 @@ export class UsersController {
     @Query() query: UserQueryDto,
   ): Promise<PaginatedResponseDto<UserResponseDto>> {
     const { users, total } = await this.usersService.findAll(query);
-    
+
     return {
-      data: users.map(user => new UserResponseDto(user)),
+      data: users.map((user) => new UserResponseDto(user)),
       meta: {
         total,
         page: query.page,
         limit: query.limit,
         totalPages: Math.ceil(total / query.limit),
-      }
+      },
     };
   }
 }
 ```
 
 ### DTO Implementation
+
 ```typescript
 export class CreateUserDto {
   @ApiProperty({
@@ -396,8 +411,9 @@ export class CreateUserDto {
   @Matches(
     /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/,
     {
-      message: 'Password must contain at least one uppercase letter, one lowercase letter, one number and one special character',
-    }
+      message:
+        'Password must contain at least one uppercase letter, one lowercase letter, one number and one special character',
+    },
   )
   readonly password: string;
 
@@ -409,7 +425,7 @@ export class CreateUserDto {
   @IsOptional()
   @IsPhoneNumber(null, { message: 'Please provide a valid phone number' })
   readonly phoneNumber?: string;
-  
+
   @ApiProperty({
     description: 'User role',
     enum: ['user', 'admin'],
@@ -496,7 +512,7 @@ export class UserQueryDto {
   @Max(100, { message: 'Limit cannot exceed 100' })
   @Type(() => Number)
   readonly limit: number = 10;
-  
+
   @ApiProperty({
     description: 'Sort field',
     required: false,
@@ -505,7 +521,7 @@ export class UserQueryDto {
   @IsOptional()
   @IsEnum(['createdAt', 'name', 'email'], { message: 'Invalid sort field' })
   readonly sortBy?: string;
-  
+
   @ApiProperty({
     description: 'Sort direction',
     required: false,
@@ -514,7 +530,7 @@ export class UserQueryDto {
   @IsOptional()
   @IsEnum(['ASC', 'DESC'], { message: 'Sort direction must be ASC or DESC' })
   readonly sortDirection?: 'ASC' | 'DESC' = 'DESC';
-  
+
   @ApiProperty({
     description: 'Search term for name or email',
     required: false,
@@ -539,6 +555,7 @@ export class PaginatedResponseDto<T> {
 ```
 
 ### Error Handling
+
 ```typescript
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -557,9 +574,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       status = exception.getStatus();
       const exceptionResponse = exception.getResponse() as any;
-      
+
       // Handle validation errors specially
-      if (status === HttpStatus.BAD_REQUEST && Array.isArray(exceptionResponse.message)) {
+      if (
+        status === HttpStatus.BAD_REQUEST &&
+        Array.isArray(exceptionResponse.message)
+      ) {
         message = exceptionResponse.message[0];
         error = 'Validation Error';
       } else {
@@ -569,7 +589,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     } else if (exception instanceof QueryFailedError) {
       // Handle database errors
       status = HttpStatus.BAD_REQUEST;
-      
+
       // Check for unique constraint violations
       if (exception.message.includes('duplicate key')) {
         status = HttpStatus.CONFLICT;
@@ -624,6 +644,7 @@ export class BusinessRuleViolationException extends BadRequestException {
 ```
 
 ### Configuration
+
 ```typescript
 // config/configuration.ts
 export default () => ({
@@ -665,18 +686,18 @@ export const validationSchema = Joi.object({
     .valid('development', 'production', 'test')
     .default('development'),
   PORT: Joi.number().default(3000),
-  
+
   // Database
   DB_HOST: Joi.string().required(),
   DB_PORT: Joi.number().default(5432),
   DB_USERNAME: Joi.string().required(),
   DB_PASSWORD: Joi.string().required(),
   DB_DATABASE: Joi.string().required(),
-  
+
   // JWT
   JWT_SECRET: Joi.string().required().min(32),
   JWT_EXPIRES_IN: Joi.string().default('1d'),
-  
+
   // Redis (optional for development)
   REDIS_HOST: Joi.string().when('NODE_ENV', {
     is: 'production',
@@ -685,16 +706,16 @@ export const validationSchema = Joi.object({
   }),
   REDIS_PORT: Joi.number().default(6379),
   REDIS_PASSWORD: Joi.string().allow('').optional(),
-  
+
   // Cache
   CACHE_TTL: Joi.number().default(300),
   CACHE_MAX_ITEMS: Joi.number().default(100),
-  
+
   // Logging
   LOG_LEVEL: Joi.string()
     .valid('error', 'warn', 'info', 'http', 'verbose', 'debug', 'silly')
     .default('info'),
-    
+
   // Rate limiting
   RATE_LIMIT_TTL: Joi.number().default(60),
   RATE_LIMIT_MAX: Joi.number().default(100),
@@ -702,6 +723,7 @@ export const validationSchema = Joi.object({
 ```
 
 ### Logging Configuration
+
 ```typescript
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
@@ -710,7 +732,7 @@ import 'winston-daily-rotate-file';
 export const getLoggerConfig = (configService: ConfigService) => {
   const logLevel = configService.get('logging.level');
   const nodeEnv = configService.get('NODE_ENV');
-  
+
   const transports = [
     // Console logger
     new winston.transports.Console({
@@ -728,7 +750,7 @@ export const getLoggerConfig = (configService: ConfigService) => {
       ),
     }),
   ];
-  
+
   // Add file logger in production
   if (nodeEnv === 'production') {
     transports.push(
@@ -744,7 +766,7 @@ export const getLoggerConfig = (configService: ConfigService) => {
         ),
       }),
     );
-    
+
     // Separate error log
     transports.push(
       new winston.transports.DailyRotateFile({
@@ -761,7 +783,7 @@ export const getLoggerConfig = (configService: ConfigService) => {
       }),
     );
   }
-  
+
   return WinstonModule.createLogger({
     level: logLevel,
     defaultMeta: { service: 'api' },
@@ -771,6 +793,7 @@ export const getLoggerConfig = (configService: ConfigService) => {
 ```
 
 ### Main Application Setup
+
 ```typescript
 async function bootstrap() {
   // Create Nest application
@@ -779,10 +802,10 @@ async function bootstrap() {
   });
   const configService = app.get(ConfigService);
   const logger = app.get(Logger);
-  
+
   // Set global prefix
   app.setGlobalPrefix('api/v1');
-  
+
   // Setup global pipes
   app.useGlobalPipes(
     new ValidationPipe({
@@ -790,24 +813,24 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       exceptionFactory: (errors) => {
-        const messages = errors.map(error => {
+        const messages = errors.map((error) => {
           return Object.values(error.constraints).join(', ');
         });
         return new BadRequestException(messages);
       },
     }),
   );
-  
+
   // Setup global filters
   app.useGlobalFilters(new GlobalExceptionFilter());
-  
+
   // Setup CORS
   app.enableCors({
     origin: configService.get('CORS_ORIGIN', '*'),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });
-  
+
   // Setup Swagger documentation
   const options = new DocumentBuilder()
     .setTitle('API Documentation')
@@ -817,7 +840,7 @@ async function bootstrap() {
     .build();
   const document = SwaggerModule.createDocument(app, options);
   SwaggerModule.setup('api/docs', app, document);
-  
+
   // Setup rate limiting
   app.use(
     rateLimit({
@@ -832,21 +855,23 @@ async function bootstrap() {
       },
     }),
   );
-  
+
   // Setup security headers
   app.use(helmet());
-  
+
   // Request ID middleware
   app.use((req, res, next) => {
     req.headers['x-request-id'] = req.headers['x-request-id'] || uuid();
     next();
   });
-  
+
   // Start the application
   const port = configService.get('port');
   await app.listen(port);
   logger.log(`Application is running on: http://localhost:${port}`);
-  logger.log(`Swagger documentation is available at: http://localhost:${port}/api/docs`);
+  logger.log(
+    `Swagger documentation is available at: http://localhost:${port}/api/docs`,
+  );
 }
 bootstrap();
 ```
