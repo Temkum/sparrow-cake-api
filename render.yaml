@@ -3,11 +3,16 @@ services:
     name: sparrow-cakes-backend
     env: node
     plan: free
-    buildCommand: npm install && npm run build
-    startCommand: npm run start:prod
+    buildCommand: |
+      npm install -g pnpm
+      pnpm install
+      pnpm run build
+    startCommand: NODE_OPTIONS="--max-old-space-size=512" pnpm run start:prod
     envVars:
       - key: DATABASE_URL
         value: $DATABASE_URL
       - key: NODE_ENV
         value: production
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=512
     autoDeploy: true
