@@ -55,7 +55,6 @@ export class ProductsController {
       sortDirection: filter.sortDirection ?? 'DESC',
       isActive: filter.isActive,
     };
-    console.log('get all prods', parsedFilter);
     return this.productsService.findAllWithPagination(parsedFilter);
   }
 
