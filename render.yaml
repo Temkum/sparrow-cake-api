@@ -6,7 +6,7 @@ services:
     buildCommand: |
       npm install -g pnpm @nestjs/cli
       pnpm install --frozen-lockfile
-      pnpm run build
+      pnpm dlx nest build
     startCommand: pnpm run start:prod
     envVars:
       - key: DATABASE_URL
