@@ -18,6 +18,9 @@ RUN pnpm run build
 FROM node:18-alpine AS production
 WORKDIR /app
 
+# Install pnpm in the production image
+RUN npm install -g pnpm
+
 # Install production dependencies only
 COPY --chown=node:node package.json pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile
@@ -31,5 +34,4 @@ ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
 
-# Corrected entrypoint - adjust if your main file is in a different location
 CMD ["node", "dist/main.js"]
