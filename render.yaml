@@ -1,22 +1,15 @@
 services:
   - type: web
     name: sparrow-cakes-backend
-    env: node
+    dockerfilePath: Dockerfile
     plan: free
-    buildCommand: |
-      npm install -g pnpm @nestjs/cli
-      pnpm install --frozen-lockfile
-      pnpm dlx nest build
-    startCommand: pnpm run start:prod
     envVars:
       - key: DATABASE_URL
-        # Render will inject the value from the dashboard or environment
       - key: NODE_ENV
         value: production
       - key: NODE_OPTIONS
-        value: --max-old-space-size=512 --optimize-for-size --max_old_space_size=512 --gc_interval=100
+        value: --max-old-space-size=512
       - key: FIREBASE_SERVICE_ACCOUNT
         sync: false
       - key: PORT
-        value: 10000 # Render sets PORT, but you can set a default; your app should use process.env.PORT
-    autoDeploy: true
+        value: 3000
