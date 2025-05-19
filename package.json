@@ -40,8 +40,7 @@
     "single:migration": "ts-node src/scripts/run-single-migration.ts",
     "watch:entities": "ts-node src/scripts/watch-entities.ts",
     "docker:prepare": "npm install -g pnpm && pnpm install",
-    "docker:prod": "pnpm install --prod --frozen-lockfile",
-    "postinstall": "pnpm install --no-frozen-lockfile"
+    "docker:prod": "pnpm install --prod --frozen-lockfile"
   },
   "dependencies": {
     "@nestjs/cli": "^10.0.0",

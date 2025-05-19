@@ -6,16 +6,18 @@ if [ ! -f "serviceAccountKey.json" ]; then
     exit 1
 fi
 
-# Read the JSON file and escape special characters
-FIREBASE_SERVICE_ACCOUNT=$(cat serviceAccountKey.json | sed 's/"/\\"/g' | tr -d '\n')
+# Create a temporary .env file if it doesn't exist
+touch .env.tmp
 
-# Create or update .env file with the Firebase service account
-if grep -q "FIREBASE_SERVICE_ACCOUNT=" .env; then
-    # Update existing entry
-    sed -i "s|FIREBASE_SERVICE_ACCOUNT=.*|FIREBASE_SERVICE_ACCOUNT=\"$FIREBASE_SERVICE_ACCOUNT\"|" .env
-else
-    # Add new entry
-    echo "FIREBASE_SERVICE_ACCOUNT=\"$FIREBASE_SERVICE_ACCOUNT\"" >> .env
+# Copy existing non-Firebase variables
+if [ -f ".env" ]; then
+    grep -v '^SERVICE_ACCOUNT_' .env > .env.tmp
 fi
 
-echo "Firebase service account has been added to .env file"
+# Add Firebase credentials
+jq -r 'to_entries | .[] | "SERVICE_ACCOUNT_\(.key|ascii_upcase)=\"\(.value)\""' serviceAccountKey.json >> .env.tmp
+
+# Replace the old .env with the new one
+mv .env.tmp .env
+
+echo "Firebase service account credentials have been added to .env file"
