@@ -5,9 +5,21 @@ import { ValidationPipe } from '@nestjs/common';
 import { urlencoded, json } from 'express';
 import { TypeORMExceptionFilter } from './filters/typeorm-exception.filter';
 import { loadEnvFile } from './config/env.config';
-const { config } = require('../environment');
+import * as compression from 'compression';
+import { config } from '../environment';
 
-async function bootstrap() {
+// Memory monitoring function
+function logMemoryUsage(): void {
+  const used = process.memoryUsage();
+  console.log('Memory usage:');
+  for (const key in used) {
+    console.log(
+      `${key}: ${Math.round((used[key] / 1024 / 1024) * 100) / 100} MB`,
+    );
+  }
+}
+
+async function bootstrap(): Promise<void> {
   // Load environment variables based on NODE_ENV
   const nodeEnv = config.nodeEnv;
   console.log(`Starting application in ${nodeEnv} mode`);
@@ -53,6 +65,16 @@ async function bootstrap() {
   );
 
   app.useGlobalFilters(new TypeORMExceptionFilter());
+
+  // Enable compression
+  app.use(compression());
+
+  // Set request size limits
+  app.use(json({ limit: '1mb' }));
+  app.use(urlencoded({ extended: true, limit: '1mb' }));
+
+  // Schedule memory logging
+  setInterval(logMemoryUsage, 300000); // Log every 5 minutes
 
   const port = config.port;
   console.log(`Listening on port: ${port}`);
