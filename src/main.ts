@@ -5,8 +5,8 @@ import { ValidationPipe } from '@nestjs/common';
 import { urlencoded, json } from 'express';
 import { TypeORMExceptionFilter } from './filters/typeorm-exception.filter';
 import { loadEnvFile } from './config/env.config';
-import * as compression from 'compression';
-import { config } from '../environment';
+import compression from 'compression';
+import * as config from '../environment';
 
 // Memory monitoring function
 function logMemoryUsage(): void {
@@ -67,7 +67,7 @@ async function bootstrap(): Promise<void> {
   app.useGlobalFilters(new TypeORMExceptionFilter());
 
   // Enable compression
-  app.use(compression());
+  app.use(compression);
 
   // Set request size limits
   app.use(json({ limit: '1mb' }));
