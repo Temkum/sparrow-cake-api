@@ -12,7 +12,6 @@ COPY package.json pnpm-lock.yaml ./
 
 # Install all dependencies, approve build scripts, and rebuild
 RUN pnpm install --frozen-lockfile --ignore-scripts \
-    && pnpm dlx pnpm-approve-builds --all \
     && pnpm rebuild
 
 # Stage 3: Build the application
