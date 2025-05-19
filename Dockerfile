@@ -6,14 +6,14 @@ RUN npm install -g pnpm
 # Install build dependencies
 RUN apk add --no-cache python3 make g++ git
 
-# Stage 2: Dependencies and build bcrypt
+# Stage 2: Dependencies and approve build scripts
 FROM base AS dependencies
 COPY package.json pnpm-lock.yaml ./
 
-# Install all dependencies and rebuild bcrypt
-RUN pnpm install --frozen-lockfile \
-    && cd node_modules/bcrypt \
-    && node-gyp rebuild
+# Install all dependencies, approve build scripts, and rebuild
+RUN pnpm install --frozen-lockfile --ignore-scripts \
+    && pnpm dlx pnpm-approve-builds --all \
+    && pnpm rebuild
 
 # Stage 3: Build the application
 FROM base AS builder
