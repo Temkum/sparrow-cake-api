@@ -28,14 +28,18 @@ export class FirebaseService implements OnModuleInit {
           ),
           private_key: privateKey,
           client_email: this.configService.get('SERVICE_ACCOUNT_CLIENT_EMAIL'),
-          client_id: null,
-          auth_uri: 'https://accounts.google.com/o/oauth2/auth',
-          token_uri: 'https://oauth2.googleapis.com/token',
-          auth_provider_x509_cert_url:
-            'https://www.googleapis.com/oauth2/v1/certs',
-          client_x509_cert_url: `https://www.googleapis.com/robot/v1/metadata/x509/${
-            this.configService.get('SERVICE_ACCOUNT_CLIENT_EMAIL') || ''
-          }`,
+          client_id: this.configService.get('SERVICE_ACCOUNT_CLIENT_ID'),
+          auth_uri: this.configService.get('SERVICE_ACCOUNT_AUTH_URI'),
+          token_uri: this.configService.get('SERVICE_ACCOUNT_TOKEN_URI'),
+          auth_provider_x509_cert_url: this.configService.get(
+            'SERVICE_ACCOUNT_AUTH_PROVIDER_X509_CERT_URL',
+          ),
+          client_x509_cert_url: this.configService.get(
+            'SERVICE_ACCOUNT_CLIENT_X509_CERT_URL',
+          ),
+          universe_domain: this.configService.get(
+            'SERVICE_ACCOUNT_UNIVERSE_DOMAIN',
+          ),
         };
 
         admin.initializeApp({
