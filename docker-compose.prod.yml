@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  api:
+    container_name: sparrow-cakes-api-prod
+    build:
+      context: .
+      target: production
+    ports:
+      - '3000:3000'
+    depends_on:
+      - postgres
+    environment:
+      - NODE_ENV=production
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres@24
+      - DB_NAME=sparrow_cakes
+      - FIREBASE_SERVICE_ACCOUNT=${FIREBASE_SERVICE_ACCOUNT}
+
+  postgres:
+    container_name: sparrow-cakes-db-prod
+    image: postgres:15
+    ports:
+      - '5432:5432'
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres@24
+      - POSTGRES_DB=sparrow_cakes
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+
+volumes:
+  postgres_data_prod: 
