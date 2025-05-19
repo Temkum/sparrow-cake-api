@@ -3,6 +3,9 @@ FROM node:18-alpine AS base
 WORKDIR /app
 RUN npm install -g pnpm
 
+# Install build dependencies
+RUN apk add --no-cache python3 make g++
+
 # Stage 2: Install all dependencies (including devDependencies)
 FROM base AS dependencies
 COPY package.json pnpm-lock.yaml ./
@@ -18,12 +21,16 @@ RUN pnpm run build
 FROM node:18-alpine AS production
 WORKDIR /app
 
-# Install pnpm in the production image
-RUN npm install -g pnpm
+# Install build dependencies and pnpm
+RUN apk add --no-cache python3 make g++ \
+    && npm install -g pnpm
 
-# Copy package files and install all dependencies (including dev dependencies)
+# Copy package files and install all dependencies
 COPY --chown=node:node package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
+
+# Rebuild bcrypt
+RUN cd node_modules/bcrypt && npm rebuild bcrypt --build-from-source
 
 # Copy built application from builder
 COPY --chown=node:node --from=builder /app/dist ./dist
