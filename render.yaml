@@ -1,16 +1,16 @@
 services:
   - type: web
-    name: sparrow-cakes-backend
     plan: free
+    name: sparrow-cakes-api
+    env: node
     buildCommand: pnpm install && pnpm run build
     startCommand: pnpm run start:prod
     envVars:
-      - key: DATABASE_URL
       - key: NODE_ENV
         value: production
-      - key: NODE_OPTIONS
-        value: --max-old-space-size=1024
-      - key: FIREBASE_SERVICE_ACCOUNT
-        sync: false
       - key: PORT
-        value: 10000
+        value: 3000
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=2048
+    healthCheckPath: /health
+    autoDeploy: true
