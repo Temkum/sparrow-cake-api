@@ -6,7 +6,7 @@ import { urlencoded, json } from 'express';
 import { TypeORMExceptionFilter } from './filters/typeorm-exception.filter';
 import { loadEnvFile } from './config/env.config';
 import compression from 'compression';
-import * as config from '../environment';
+import { ConfigService } from '@nestjs/config';
 
 // Memory monitoring function
 function logMemoryUsage(): void {
@@ -20,12 +20,11 @@ function logMemoryUsage(): void {
 }
 
 async function bootstrap(): Promise<void> {
-  // Load environment variables based on NODE_ENV
-  const nodeEnv = config.nodeEnv;
+  // Load environment variables
+  const env = loadEnvFile();
+  const configService = new ConfigService(env);
+  const nodeEnv = configService.get('NODE_ENV') || 'development';
   console.log(`Starting application in ${nodeEnv} mode`);
-
-  // Load environment variables from appropriate .env file
-  loadEnvFile();
 
   const app = await NestFactory.create(AppModule, {
     logger: ['error', 'warn', 'debug', 'log'],
@@ -76,9 +75,9 @@ async function bootstrap(): Promise<void> {
   // Schedule memory logging
   setInterval(logMemoryUsage, 300000); // Log every 5 minutes
 
-  const port = config.port;
+  const port = parseInt(configService.get('PORT') || '3000');
   console.log(`Listening on port: ${port}`);
-  console.log(`Node.js heap size:`, config.nodeOptions);
+  console.log(`Node.js heap size:`, configService.get('NODE_OPTIONS'));
   await app.listen(port);
 }
 
