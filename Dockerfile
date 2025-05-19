@@ -4,12 +4,16 @@ WORKDIR /app
 RUN npm install -g pnpm
 
 # Install build dependencies
-RUN apk add --no-cache python3 make g++
+RUN apk add --no-cache python3 make g++ git
 
-# Stage 2: Install all dependencies (including devDependencies)
+# Stage 2: Dependencies and build bcrypt
 FROM base AS dependencies
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+
+# Install all dependencies and rebuild bcrypt
+RUN pnpm install --frozen-lockfile \
+    && cd node_modules/bcrypt \
+    && node-gyp rebuild
 
 # Stage 3: Build the application
 FROM base AS builder
@@ -21,18 +25,16 @@ RUN pnpm run build
 FROM node:18-alpine AS production
 WORKDIR /app
 
-# Install build dependencies and pnpm
-RUN apk add --no-cache python3 make g++ \
-    && npm install -g pnpm
+# Install runtime dependencies
+RUN apk add --no-cache libstdc++ libgcc
 
-# Copy package files and install all dependencies
+# Copy package files
 COPY --chown=node:node package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
 
-# Rebuild bcrypt
-RUN cd node_modules/bcrypt && npm rebuild bcrypt --build-from-source
+# Copy node_modules including compiled bcrypt
+COPY --chown=node:node --from=dependencies /app/node_modules ./node_modules
 
-# Copy built application from builder
+# Copy built application
 COPY --chown=node:node --from=builder /app/dist ./dist
 
 # Security best practices
