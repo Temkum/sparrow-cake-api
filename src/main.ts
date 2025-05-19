@@ -53,7 +53,9 @@ async function bootstrap() {
 
   app.useGlobalFilters(new TypeORMExceptionFilter());
 
-  const port = process.env.PORT || 4000;
+  const port = process.env.PORT || 3000;
+  console.log(`Listening on port: ${port}`);
+  console.log(`Node.js heap size:`, process.env.NODE_OPTIONS || 'default');
   await app.listen(port);
 }
 
