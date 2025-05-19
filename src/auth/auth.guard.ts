@@ -10,8 +10,13 @@ import { Request } from 'express';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from './decorators/public.decorator'; // Custom decorator to mark routes as public
 import { User } from 'src/users/entities/user.entity';
+
 interface AuthenticatedRequest extends Request {
   user: User;
+  headers: {
+    authorization?: string;
+    [key: string]: any;
+  };
 }
 
 @Injectable()

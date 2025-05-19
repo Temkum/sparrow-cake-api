@@ -12,5 +12,7 @@ services:
         value: 3000
       - key: NODE_OPTIONS
         value: --max-old-space-size=2048
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
     healthCheckPath: /health
     autoDeploy: true

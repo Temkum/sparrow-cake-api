@@ -5,10 +5,11 @@ import { ValidationPipe } from '@nestjs/common';
 import { urlencoded, json } from 'express';
 import { TypeORMExceptionFilter } from './filters/typeorm-exception.filter';
 import { loadEnvFile } from './config/env.config';
+const { config } = require('../environment');
 
 async function bootstrap() {
   // Load environment variables based on NODE_ENV
-  const nodeEnv = process.env.NODE_ENV || 'development';
+  const nodeEnv = config.nodeEnv;
   console.log(`Starting application in ${nodeEnv} mode`);
 
   // Load environment variables from appropriate .env file
@@ -53,9 +54,9 @@ async function bootstrap() {
 
   app.useGlobalFilters(new TypeORMExceptionFilter());
 
-  const port = process.env.PORT || 3000;
+  const port = config.port;
   console.log(`Listening on port: ${port}`);
-  console.log(`Node.js heap size:`, process.env.NODE_OPTIONS || 'default');
+  console.log(`Node.js heap size:`, config.nodeOptions);
   await app.listen(port);
 }
 
