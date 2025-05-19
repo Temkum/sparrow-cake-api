@@ -21,9 +21,9 @@ WORKDIR /app
 # Install pnpm in the production image
 RUN npm install -g pnpm
 
-# Install production dependencies only
+# Copy package files and install all dependencies (including dev dependencies)
 COPY --chown=node:node package.json pnpm-lock.yaml ./
-RUN pnpm install --prod --frozen-lockfile
+RUN pnpm install --frozen-lockfile
 
 # Copy built application from builder
 COPY --chown=node:node --from=builder /app/dist ./dist
