@@ -20,65 +20,77 @@ function logMemoryUsage(): void {
 }
 
 async function bootstrap(): Promise<void> {
-  // Load environment variables
-  const env = loadEnvFile();
-  const configService = new ConfigService(env);
-  const nodeEnv = configService.get('NODE_ENV') || 'development';
-  console.log(`Starting application in ${nodeEnv} mode`);
+  try {
+    // Load environment variables
+    const env = loadEnvFile();
+    const configService = new ConfigService(env);
+    const nodeEnv = configService.get('NODE_ENV') || 'development';
+    const port = configService.get('PORT') || 5000;
+    const frontendUrl =
+      configService.get('FRONTEND_URL') || 'http://localhost:5173';
 
-  const app = await NestFactory.create(AppModule, {
-    logger: ['error', 'warn', 'debug', 'log'],
-  });
+    console.log(`Starting application in ${nodeEnv} mode on port ${port}`);
 
-  // Only enable Swagger documentation in development mode
-  if (nodeEnv === 'development') {
-    const config = new DocumentBuilder()
-      .setTitle('Sparrow Cakes API')
-      .setDescription('API documentation for Cakes By Sparrow backend')
-      .setVersion('1.0')
-      .addTag('cakes')
-      .build();
-
-    const document = SwaggerModule.createDocument(app, config);
-    SwaggerModule.setup('/api-docs', app, document, {
-      jsonDocumentUrl: '/api-docs.json',
+    const app = await NestFactory.create(AppModule, {
+      logger: ['error', 'warn', 'debug', 'log'],
     });
+
+    // Configure CORS
+    app.enableCors({
+      origin: [frontendUrl, 'http://localhost:3000', 'http://localhost:5173'],
+      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+      credentials: true,
+    });
+
+    // Configure global pipes and filters
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        forbidNonWhitelisted: true,
+        transformOptions: {
+          enableImplicitConversion: true,
+        },
+      }),
+    );
+    app.useGlobalFilters(new TypeORMExceptionFilter());
+
+    // Configure body parser limits
+    app.use(json({ limit: '50mb' }));
+    app.use(urlencoded({ extended: true, limit: '50mb' }));
+    app.use(compression());
+
+    // Only enable Swagger documentation in development mode
+    if (nodeEnv === 'development') {
+      const config = new DocumentBuilder()
+        .setTitle('Sparrow Cakes API')
+        .setDescription('API documentation for Cakes By Sparrow backend')
+        .setVersion('1.0')
+        .addTag('cakes')
+        .addBearerAuth()
+        .build();
+
+      const document = SwaggerModule.createDocument(app, config);
+      SwaggerModule.setup('/api-docs', app, document, {
+        jsonDocumentUrl: '/api-docs.json',
+      });
+    }
+
+    // Start the server
+    await app.listen(port);
+    console.log(`Application is running on: http://localhost:${port}`);
+
+    // Log initial memory usage
+    logMemoryUsage();
+
+    // Setup periodic memory logging in development
+    if (nodeEnv === 'development') {
+      setInterval(logMemoryUsage, 300000); // Log every 5 minutes
+    }
+  } catch (error) {
+    console.error('Error during application bootstrap:', error);
+    process.exit(1);
   }
-
-  app.useGlobalPipes(new ValidationPipe()); // Enable validation pipe
-
-  app.enableCors(); // Enable CORS
-
-  app.use(json({ limit: '50mb' })); // increase the payload limit to 50mb
-  app.use(urlencoded({ limit: '50mb', extended: true }));
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true, // Automatically transform payloads
-      transformOptions: {
-        enableImplicitConversion: true, // Convert string numbers to numbers
-        excludeExtraneousValues: false, // Keep extra values
-        exposeUnsetFields: false, // Don't expose unset fields
-      },
-    }),
-  );
-
-  app.useGlobalFilters(new TypeORMExceptionFilter());
-
-  // Enable compression
-  app.use(compression);
-
-  // Set request size limits
-  app.use(json({ limit: '1mb' }));
-  app.use(urlencoded({ extended: true, limit: '1mb' }));
-
-  // Schedule memory logging
-  setInterval(logMemoryUsage, 300000); // Log every 5 minutes
-
-  const port = parseInt(configService.get('PORT') || '3000');
-  console.log(`Listening on port: ${port}`);
-  console.log(`Node.js heap size:`, configService.get('NODE_OPTIONS'));
-  await app.listen(port);
 }
 
 bootstrap();
