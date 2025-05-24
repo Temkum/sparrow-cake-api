@@ -14,11 +14,14 @@ echo -e "${YELLOW}Initializing local development database...${NC}"
 
 # Source environment variables from .env.development
 if [ -f .env.development ]; then
-  export $(grep -v '^#' .env.development | xargs)
-  echo -e "${GREEN}Loaded environment variables from .env.development${NC}"
+    # Use grep to remove comments and export each variable
+    set -a
+    source .env.development
+    set +a
+    echo -e "${GREEN}Loaded environment variables from .env.development${NC}"
 else
-  echo -e "${RED}Error: .env.development file not found${NC}"
-  exit 1
+    echo -e "${RED}Error: .env.development file not found${NC}"
+    exit 1
 fi
 
 # Check if PostgreSQL is installed

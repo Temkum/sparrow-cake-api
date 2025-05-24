@@ -1,7 +1,16 @@
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { config } from 'dotenv';
+import { join } from 'path';
 
-config();
+// Load the appropriate .env file based on NODE_ENV
+config({
+  path:
+    process.env.NODE_ENV === 'production'
+      ? '.env.production'
+      : '.env.development',
+});
+
+const baseDir = join(__dirname, '..');
 
 export const dataSourceOptions: DataSourceOptions = {
   type: 'postgres',
@@ -10,10 +19,10 @@ export const dataSourceOptions: DataSourceOptions = {
   username: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  entities: ['dist/**/*.entity{.ts,.js}'],
-  migrations: ['dist/src/database/migrations/*{.ts,.js}'],
-  synchronize: false,
-  logging: true,
+  entities: [join(baseDir, '**', '*.entity{.ts,.js}')],
+  migrations: [join(baseDir, 'database', 'migrations', '*{.ts,.js}')],
+  synchronize: process.env.NODE_ENV === 'development',
+  logging: process.env.NODE_ENV === 'development',
 };
 
 const dataSource = new DataSource(dataSourceOptions);
