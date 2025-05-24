@@ -10,7 +10,7 @@ import {
   JoinTable,
 } from 'typeorm';
 import { Review } from '../../reviews/entities/review.entity';
-import { Category } from 'src/categories/entities/category.entity';
+import { Category } from '../../categories/entities/category.entity';
 @Entity('products')
 export class Product {
   @PrimaryGeneratedColumn()

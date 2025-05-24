@@ -10,16 +10,24 @@ import {
   HttpCode,
   Query,
   Res,
-  HttpStatus,
+  ParseIntPipe,
 } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiQuery,
+  ApiOkResponse,
+} from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
 import { Order } from './entities/order.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { AuthGuard } from '@nestjs/passport';
-import { ApiTags, ApiOperation, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { OrderStatsDto } from './dto/order-stats.dto';
 import { DeleteOrdersDto } from './dto/delete-orders.dto';
 import { ExportOrdersDto } from './dto/export-orders.dto';
+import { PaginateOrderDto } from './dto/paginate-order.dto';
+import { PaginatedOrdersResponse } from './interfaces/paginated-orders.interface';
 import { Response } from 'express';
 
 @ApiTags('orders')
@@ -39,6 +47,77 @@ export class OrdersController {
     return this.ordersService.create(createOrderDto);
   }
 
+  @Get()
+  @ApiOperation({
+    summary: 'Get all orders with pagination, filtering, and search',
+  })
+  @ApiOkResponse({
+    description: 'Returns paginated orders with metadata',
+    type: Order,
+    isArray: true,
+  })
+  findAll(@Query() query: PaginateOrderDto): Promise<PaginatedOrdersResponse> {
+    return this.ordersService.findAll(query);
+  }
+
+  @Get('stats')
+  @ApiOperation({ summary: 'Get order statistics' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns order statistics',
+    type: OrderStatsDto,
+  })
+  getStats(): Promise<OrderStatsDto> {
+    return this.ordersService.getStats();
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get an order by ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns the order',
+    type: Order,
+  })
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<Order> {
+    return this.ordersService.findOne(id);
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update an order' })
+  @ApiResponse({
+    status: 200,
+    description: 'Order updated successfully',
+    type: Order,
+  })
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateOrderDto: Partial<CreateOrderDto>,
+  ): Promise<Order> {
+    return this.ordersService.update(id, updateOrderDto);
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Delete an order' })
+  @ApiResponse({
+    status: 204,
+    description: 'Order deleted successfully',
+  })
+  @HttpCode(204)
+  remove(@Param('id', ParseIntPipe) id: number): Promise<void> {
+    return this.ordersService.remove(id);
+  }
+
+  @Post('bulk-delete')
+  @ApiOperation({ summary: 'Delete multiple orders' })
+  @ApiResponse({
+    status: 204,
+    description: 'Orders deleted successfully',
+  })
+  @HttpCode(204)
+  removeMany(@Body() deleteOrdersDto: DeleteOrdersDto): Promise<void> {
+    return this.ordersService.removeMany(deleteOrdersDto.ids);
+  }
+
   @Get('export')
   @ApiOperation({ summary: 'Export orders in CSV, Excel, or PDF format' })
   @ApiResponse({
@@ -50,90 +129,12 @@ export class OrdersController {
     @Query() exportDto: ExportOrdersDto,
     @Res() res: Response,
   ): Promise<void> {
-    try {
-      const { data, mimetype, filename } =
-        await this.ordersService.exportOrders(exportDto);
-
-      res.setHeader('Content-Type', mimetype as string);
-      res.setHeader('Content-Disposition', `attachment; filename=${filename}`);
-      res.status(HttpStatus.OK).send(data);
-    } catch (error) {
-      console.error('Error exporting orders:', error);
-      res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
-        message: 'Failed to export orders',
-        error: error.message,
-      });
-    }
-  }
-
-  @Get()
-  @ApiOperation({ summary: 'Get all orders' })
-  @ApiResponse({ status: 200, description: 'Return all orders', type: [Order] })
-  findAll(): Promise<Order[]> {
-    return this.ordersService.findAll();
-  }
-
-  @Get('stats')
-  @ApiOperation({ summary: 'Get order statistics' })
-  @ApiResponse({
-    status: 200,
-    description: 'Return order statistics',
-    type: OrderStatsDto,
-  })
-  getStats(): Promise<OrderStatsDto> {
-    return this.ordersService.getStats();
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Get a specific order' })
-  @ApiResponse({ status: 200, description: 'Return the order', type: Order })
-  @ApiResponse({ status: 404, description: 'Order not found' })
-  findOne(@Param('id') id: number): Promise<Order> {
-    return this.ordersService.findOne(+id);
-  }
-
-  @Patch(':id')
-  @ApiOperation({ summary: 'Update an order' })
-  @ApiResponse({
-    status: 200,
-    description: 'Order updated successfully',
-    type: Order,
-  })
-  update(
-    @Param('id') id: number,
-    @Body() updateOrderDto: Partial<CreateOrderDto>,
-  ): Promise<Order> {
-    return this.ordersService.update(+id, updateOrderDto);
-  }
-
-  @Delete(':id')
-  @ApiOperation({ summary: 'Soft delete an order' })
-  @ApiResponse({ status: 204, description: 'Order soft deleted successfully' })
-  async remove(@Param('id') id: number): Promise<void> {
-    await this.ordersService.remove(+id);
-  }
-
-  @Patch('bulk')
-  @ApiOperation({ summary: 'Bulk update orders' })
-  @ApiResponse({
-    status: 200,
-    description: 'Orders updated successfully',
-    type: [Order],
-  })
-  async bulkUpdate(
-    @Body() @Body() deleteOrdersDto: DeleteOrdersDto,
-  ): Promise<void> {
-    await this.ordersService.removeMany(deleteOrdersDto.ids);
-  }
-
-  @Delete()
-  @ApiOperation({ summary: 'Soft delete multiple orders' })
-  @ApiResponse({ status: 204, description: 'Orders soft deleted successfully' })
-  @HttpCode(204)
-  async removeMany(@Body() deleteOrdersDto: DeleteOrdersDto): Promise<void> {
-    if (!deleteOrdersDto.ids || deleteOrdersDto.ids.length === 0) {
-      throw new Error('No order IDs provided for deletion');
-    }
-    await this.ordersService.removeMany(deleteOrdersDto.ids);
+    const result = await this.ordersService.exportOrders(exportDto);
+    res.setHeader('Content-Type', result.mimetype);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${result.filename}"`,
+    );
+    res.send(result.data);
   }
 }

@@ -57,12 +57,12 @@ export class Order {
   @Column({ type: 'text', nullable: true })
   notes?: string;
 
-  @Column('jsonb')
+  @Column('jsonb', { nullable: false })
   items: Array<{
     product_id: number;
     quantity: number;
     unit_price: number;
-    total?: number;
+    total: number;
   }>;
 
   @Column('decimal', { precision: 10, scale: 2 })

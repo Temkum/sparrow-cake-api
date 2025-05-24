@@ -8,10 +8,11 @@ import { Product } from '../products/entities/product.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { CustomersService } from '../customers/customers.service';
 import { CloudinaryModule } from '../cloudinary/cloudinary.module';
+import { OrderItem } from './entities/order-item.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Order, Product, Customer]),
+    TypeOrmModule.forFeature([Order, OrderItem, Product, Customer]),
     CustomersModule,
     CloudinaryModule,
   ],

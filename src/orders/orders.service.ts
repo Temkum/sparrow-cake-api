@@ -15,15 +15,19 @@ import {
   FindOptionsOrder,
 } from 'typeorm';
 import { Order, OrderStatus } from './entities/order.entity';
+import { OrderItem } from './entities/order-item.entity';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { CustomersService } from '../customers/customers.service';
 import { Product } from '../products/entities/product.entity';
-import { OrderStatsDto } from './dto/order-stats.dto';
-import { ExportOrdersDto } from './dto/export-orders.dto';
 import { Customer } from '../customers/entities/customer.entity';
+import { PaginateOrderDto } from './dto/paginate-order.dto';
+import { PaginatedOrdersResponse } from './interfaces/paginated-orders.interface';
+import { OrderSearchBuilder } from './utils/search.utils';
 import { stringify } from 'csv-stringify/sync';
 import * as ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
+import { OrderStatsDto } from './dto/order-stats.dto';
+import { ExportOrdersDto } from './dto/export-orders.dto';
 
 @Injectable()
 export class OrdersService {
@@ -37,7 +41,51 @@ export class OrdersService {
     private readonly customersService: CustomersService,
   ) {}
 
+  /**
+   * Aggregates duplicate product items by summing quantity and total.
+   */
+  private aggregateOrderItems(
+    items: Array<{
+      product_id: number;
+      quantity: number;
+      unit_price: number;
+      total?: number;
+    }>,
+  ): Array<{
+    product_id: number;
+    quantity: number;
+    unit_price: number;
+    total: number;
+  }> {
+    const itemMap = new Map<
+      number,
+      {
+        product_id: number;
+        quantity: number;
+        unit_price: number;
+        total: number;
+      }
+    >();
+
+    for (const item of items) {
+      const total = item.total ?? item.unit_price * item.quantity;
+
+      if (!itemMap.has(item.product_id)) {
+        itemMap.set(item.product_id, {
+          ...item,
+          total,
+        });
+      } else {
+        const existing = itemMap.get(item.product_id)!;
+        existing.quantity += item.quantity;
+        existing.total += total;
+      }
+    }
+    return Array.from(itemMap.values());
+  }
+
   async create(orderData: CreateOrderDto): Promise<Order> {
+    console.log(orderData);
     // Validate customer exists
     const customer = await this.customersService.findOne(orderData.customer_id);
     if (!customer) {
@@ -51,7 +99,7 @@ export class OrdersService {
       throw new BadRequestException('Order must contain at least one item');
     }
 
-    // Check if order number already exists to provide a clearer error
+    // Check for duplicate order number
     const existingOrder = await this.orderRepository.findOne({
       where: { order_number: orderData.order_number },
     });
@@ -61,57 +109,40 @@ export class OrdersService {
         `Order number '${orderData.order_number}' already exists`,
       );
     }
+    // Aggregate and prepare order items in the JSONB format
+    const aggregatedItems = this.aggregateOrderItems(orderData.items);
+    const orderItems = aggregatedItems.map((item) => ({
+      product_id: item.product_id,
+      quantity: item.quantity,
+      unit_price: Number(item.unit_price),
+      total: Number(item.total || item.unit_price * item.quantity),
+    }));
 
     try {
-      const orderEntity = this.orderRepository.create({
+      // Create and save the order with items
+      const order = this.orderRepository.create({
         order_number: orderData.order_number,
-        status: orderData.status,
+        status: orderData.status || OrderStatus.NEW,
         customer_id: orderData.customer_id,
-        currency: orderData.currency,
+        currency: orderData.currency || 'USD',
         country: orderData.country,
         address: orderData.address,
         city: orderData.city,
         state: orderData.state,
         notes: orderData.notes,
-        shipping_cost: orderData.shipping_cost,
-        items: orderData.items.map((item) => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          total: item.total,
-        })),
+        shipping_cost: Number(orderData.shipping_cost) || 0,
+        items: orderItems,
       });
 
-      return await this.orderRepository.save(orderEntity);
+      // Save the order with items
+      const savedOrder = await this.orderRepository.save(order);
+      return savedOrder;
     } catch (error) {
-      if (error instanceof QueryFailedError) {
-        // Check for unique constraint violation on order_number
-        if (
-          error.message.includes('duplicate key') &&
-          error.message.includes('order_number')
-        ) {
-          throw new ConflictException(
-            `Order number '${orderData.order_number}' already exists`,
-          );
-        }
-        // Handle foreign key constraint violations
-        if (error.message.includes('foreign key constraint')) {
-          // Try to extract the specific product ID if possible
-          const match = error.message.match(/product_id=(\d+)/);
-          const productId = match ? match[1] : 'unknown';
-          throw new ConflictException(
-            `Invalid product reference: Product ID ${productId} doesn't exist`,
-          );
-        }
-        // Handle other database errors with user-friendly messages
+      // Handle unique constraint violation
+      if (error.code === '23505') {
         throw new ConflictException(
           'Unable to create order due to database constraints',
         );
-      }
-
-      // Handle validation errors
-      if (error instanceof BadRequestException) {
-        throw error;
       }
 
       // Log unexpected errors but don't expose details to client
@@ -122,13 +153,52 @@ export class OrdersService {
     }
   }
 
-  async findAll(): Promise<Order[]> {
-    const data = await this.orderRepository.find({
-      where: { is_deleted: false },
-      relations: ['customer'],
-      order: { created_at: 'DESC' },
-    });
-    return data;
+  async findAll(query: PaginateOrderDto): Promise<PaginatedOrdersResponse> {
+    try {
+      const page = query.page || 1;
+      const limit = query.limit || 10;
+      const skip = (page - 1) * limit;
+
+      // Create base query builder
+      const queryBuilder = this.orderRepository
+        .createQueryBuilder('order')
+        .leftJoinAndSelect('order.customer', 'customer');
+
+      // Apply search and filters
+      OrderSearchBuilder.build(queryBuilder, query);
+
+      // Apply sorting
+      OrderSearchBuilder.addSorting(queryBuilder, query);
+
+      // Get total count
+      const total = await queryBuilder.getCount();
+
+      // Apply pagination
+      queryBuilder.skip(skip).take(limit);
+
+      // Execute query
+      const data = await queryBuilder.getMany();
+
+      // Calculate pagination metadata
+      const totalPages = Math.ceil(total / limit);
+
+      return {
+        data,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages,
+          hasNextPage: page < totalPages,
+          hasPreviousPage: page > 1,
+        },
+      };
+    } catch (error) {
+      console.error('Error fetching orders:', error);
+      throw new InternalServerErrorException(
+        'Failed to fetch orders: ' + error.message,
+      );
+    }
   }
 
   async findOne(id: number): Promise<Order> {
@@ -195,17 +265,41 @@ export class OrdersService {
         order.status = updateOrderDto.status as OrderStatus;
       }
 
+      // Aggregate duplicate product items if items are being updated
+      let aggregatedItems: any[] | undefined;
+      if (updateOrderDto.items) {
+        aggregatedItems = this.aggregateOrderItems(updateOrderDto.items);
+        // Ensure items is not empty after aggregation
+        if (!aggregatedItems || aggregatedItems.length === 0) {
+          throw new BadRequestException('Order must contain at least one item');
+        }
+      }
+
       // Update other fields
       Object.assign(order, {
         ...updateOrderDto,
         status: undefined, // Remove status from Object.assign to prevent override
-        items: updateOrderDto.items?.map((item) => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          total: item.total,
-        })),
       });
+
+      // Only assign items if present and non-empty
+      if (aggregatedItems && aggregatedItems.length > 0) {
+        // Create new OrderItem instances for the update
+        order.items = aggregatedItems.map((item) => {
+          const orderItem = new OrderItem();
+          orderItem.product_id = item.product_id;
+          orderItem.quantity = item.quantity;
+          orderItem.unit_price = Number(item.unit_price);
+          orderItem.total = Number(
+            item.total || item.unit_price * item.quantity,
+          );
+          return orderItem;
+        });
+      }
+
+      // Defensive: ensure items is not null/undefined
+      if (!order.items || order.items.length === 0) {
+        throw new BadRequestException('Order must contain at least one item');
+      }
 
       // Log the order object before saving
       console.log('Updating order with data:', {
@@ -374,7 +468,7 @@ export class OrdersService {
               totalQuantity: 0,
             });
           const entry = productMap.get(key)!;
-          entry.totalSales += item.total || 0;
+          entry.totalSales += Number(item.total) || 0;
           entry.totalQuantity += item.quantity || 0;
         }
       }
@@ -418,7 +512,7 @@ export class OrdersService {
         }
         const entry = customerMap.get(order.customer_id)!;
         entry.totalSpent += Array.isArray(order.items)
-          ? order.items.reduce((s, i) => s + (i.total || 0), 0)
+          ? order.items.reduce((s, i) => s + (Number(i.total) || 0), 0)
           : 0;
         entry.totalOrders++;
       }
