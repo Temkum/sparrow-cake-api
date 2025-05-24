@@ -5,6 +5,8 @@ import { Review } from './entities/review.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { Product } from '../products/entities/product.entity';
 import { Customer } from '../customers/entities/customer.entity';
+import { PaginationDto } from './dto/pagination.dto';
+import { PaginatedResponse } from './interfaces/paginated-response.interface';
 
 @Injectable()
 export class ReviewsService {
@@ -49,131 +51,31 @@ export class ReviewsService {
     return this.reviewsRepository.save(review);
   }
 
-  // Get all reviews for a product
-  async getReviewsForProduct(productId: number): Promise<Review[]> {
+  // Get all reviews with pagination
+  async findAll(
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Review>> {
     try {
-      const product = await this.productsRepository.findOne({
-        where: { id: productId },
-      });
+      const { page = 1, limit = 10 } = paginationDto;
+      const skip = (page - 1) * limit;
 
-      if (!product) {
-        throw new NotFoundException('Product not found');
-      }
-
-      const reviews = await this.reviewsRepository.find({
-        where: {
-          product: { id: productId },
-          is_deleted: false,
-        },
+      const [reviews, total] = await this.reviewsRepository.findAndCount({
+        where: { is_deleted: false },
         relations: ['product', 'user', 'customer'],
         order: { created_at: 'DESC' },
+        skip,
+        take: limit,
       });
-
-      // Check if there are any reviews
-      if (!reviews || reviews.length === 0) {
-        return []; // Return empty array if no reviews
-      }
 
       // Process reviews to include customer data
-      return Promise.all(
+      const processedReviews = await Promise.all(
         reviews.map(async (review) => {
           if (review.customer?.id) {
-            // Fetch customer data separately to ensure we have it
             const customer = await this.customersRepository.findOne({
               where: { id: review.customer.id },
             });
 
             if (customer) {
-              // Create a clean customer object with only necessary fields
-              const { id, name, email, phone } = customer;
-              review.customer = { id, name, email, phone } as Customer;
-            }
-          }
-          return review;
-        }),
-      );
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      console.error('Error fetching reviews for product:', error);
-      throw error;
-    }
-  }
-
-  // Get all reviews for a customer
-  async getReviewsForCustomer(customerId: number): Promise<Review[]> {
-    try {
-      const customer = await this.customersRepository.findOne({
-        where: { id: customerId },
-      });
-
-      if (!customer) {
-        throw new NotFoundException('Customer not found');
-      }
-
-      const reviews = await this.reviewsRepository.find({
-        where: {
-          customer: { id: customerId },
-          is_deleted: false,
-        },
-        relations: ['product', 'user', 'customer'],
-        order: { created_at: 'DESC' },
-      });
-
-      // Check if there are any reviews
-      if (!reviews || reviews.length === 0) {
-        return []; // Return empty array if no reviews
-      }
-
-      // Add simplified customer info to prevent circular references
-      const simplifiedCustomer = {
-        id: customer.id,
-        name: customer.name,
-        email: customer.email,
-        phone: customer.phone,
-        image_url: customer.image_url,
-      } as Customer;
-
-      // Apply the simplified customer to each review
-      return reviews.map((review) => {
-        review.customer = simplifiedCustomer;
-        return review;
-      });
-    } catch (error) {
-      if (error instanceof NotFoundException) {
-        throw error;
-      }
-      console.error('Error fetching reviews for customer:', error);
-      throw error;
-    }
-  }
-
-  // Get all reviews
-  async findAll(): Promise<Review[]> {
-    try {
-      const reviews = await this.reviewsRepository.find({
-        where: { is_deleted: false }, // Only fetch non-deleted reviews
-        relations: ['product', 'user', 'customer'], // Include all relations
-        order: { created_at: 'DESC' }, // Order by newest first
-      });
-
-      // Check if there are any reviews
-      if (!reviews || reviews.length === 0) {
-        return []; // Return empty array if no reviews
-      }
-
-      // Process reviews to include customer data explicitly (overriding @Exclude decorator)
-      return Promise.all(
-        reviews.map(async (review) => {
-          if (review.customer?.id) {
-            // Fetch customer data separately to ensure we have it
-            const customer = await this.customersRepository.findOne({
-              where: { id: review.customer.id },
-            });
-
-            if (customer) {
-              // Create a clean customer object with only necessary fields
               const { id, name, email, phone, image_url } = customer;
               review.customer = {
                 id,
@@ -187,8 +89,139 @@ export class ReviewsService {
           return review;
         }),
       );
+
+      return {
+        data: processedReviews,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
     } catch (error) {
       console.error('Error fetching reviews:', error);
+      throw error;
+    }
+  }
+
+  // Get reviews for a product with pagination
+  async getReviewsForProduct(
+    productId: number,
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Review>> {
+    try {
+      const { page = 1, limit = 10 } = paginationDto;
+      const skip = (page - 1) * limit;
+
+      const product = await this.productsRepository.findOne({
+        where: { id: productId },
+      });
+
+      if (!product) {
+        throw new NotFoundException('Product not found');
+      }
+
+      const [reviews, total] = await this.reviewsRepository.findAndCount({
+        where: {
+          product: { id: productId },
+          is_deleted: false,
+        },
+        relations: ['product', 'user', 'customer'],
+        order: { created_at: 'DESC' },
+        skip,
+        take: limit,
+      });
+
+      const processedReviews = await Promise.all(
+        reviews.map(async (review) => {
+          if (review.customer?.id) {
+            const customer = await this.customersRepository.findOne({
+              where: { id: review.customer.id },
+            });
+
+            if (customer) {
+              const { id, name, email, phone } = customer;
+              review.customer = { id, name, email, phone } as Customer;
+            }
+          }
+          return review;
+        }),
+      );
+
+      return {
+        data: processedReviews,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      console.error('Error fetching reviews for product:', error);
+      throw error;
+    }
+  }
+
+  // Get reviews for a customer with pagination
+  async getReviewsForCustomer(
+    customerId: number,
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Review>> {
+    try {
+      const { page = 1, limit = 10 } = paginationDto;
+      const skip = (page - 1) * limit;
+
+      const customer = await this.customersRepository.findOne({
+        where: { id: customerId },
+      });
+
+      if (!customer) {
+        throw new NotFoundException('Customer not found');
+      }
+
+      const [reviews, total] = await this.reviewsRepository.findAndCount({
+        where: {
+          customer: { id: customerId },
+          is_deleted: false,
+        },
+        relations: ['product', 'user', 'customer'],
+        order: { created_at: 'DESC' },
+        skip,
+        take: limit,
+      });
+
+      const simplifiedCustomer = {
+        id: customer.id,
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone,
+        image_url: customer.image_url,
+      } as Customer;
+
+      const processedReviews = reviews.map((review) => {
+        review.customer = simplifiedCustomer;
+        return review;
+      });
+
+      return {
+        data: processedReviews,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      console.error('Error fetching reviews for customer:', error);
       throw error;
     }
   }

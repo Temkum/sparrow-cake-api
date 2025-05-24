@@ -180,8 +180,25 @@ export class OrdersService {
     }
 
     try {
+      // Handle status update separately to ensure proper enum value
+      if (updateOrderDto.status) {
+        // Validate the status value
+        if (
+          !Object.values(OrderStatus).includes(
+            updateOrderDto.status as OrderStatus,
+          )
+        ) {
+          throw new BadRequestException(
+            `Invalid order status: ${updateOrderDto.status}`,
+          );
+        }
+        order.status = updateOrderDto.status as OrderStatus;
+      }
+
+      // Update other fields
       Object.assign(order, {
         ...updateOrderDto,
+        status: undefined, // Remove status from Object.assign to prevent override
         items: updateOrderDto.items?.map((item) => ({
           product_id: item.product_id,
           quantity: item.quantity,
@@ -190,19 +207,46 @@ export class OrdersService {
         })),
       });
 
-      return await this.orderRepository.save(order);
+      // Log the order object before saving
+      console.log('Updating order with data:', {
+        id: order.id,
+        status: order.status,
+        order_number: order.order_number,
+      });
+
+      const updatedOrder = await this.orderRepository.save(order);
+      return updatedOrder;
     } catch (error) {
+      console.error('Detailed update error:', error);
+
       if (error instanceof QueryFailedError) {
+        // Log the specific error message
+        console.error('Database error details:', error.message);
+
         // Handle foreign key constraint violations
         if (error.message.includes('foreign key constraint')) {
           throw new ConflictException(
             'Invalid product reference in order items',
           );
         }
+
+        // Handle enum constraint violations
+        if (
+          error.message.includes('enum') ||
+          error.message.includes('invalid input value')
+        ) {
+          throw new BadRequestException(
+            `Invalid status value: ${updateOrderDto.status}. Valid values are: ${Object.values(OrderStatus).join(', ')}`,
+          );
+        }
+
         // Handle other database errors with user-friendly messages
-        throw new ConflictException(
-          'Unable to update order due to database constraints',
-        );
+        throw new ConflictException(`Unable to update order: ${error.message}`);
+      }
+
+      // Handle validation errors
+      if (error instanceof BadRequestException) {
+        throw error;
       }
 
       // Log unexpected errors but don't expose details to client

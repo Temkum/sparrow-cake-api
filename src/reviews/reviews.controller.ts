@@ -6,6 +6,7 @@ import {
   Body,
   UseGuards,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 import { ProductsService } from '../products/products.service';
@@ -19,6 +20,7 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { UpdateReviewDto } from './dto/update-review.dto';
+import { PaginationDto } from './dto/pagination.dto';
 
 @ApiTags('reviews')
 @Controller('reviews')
@@ -47,8 +49,11 @@ export class ReviewsController {
     status: 200,
     description: 'Return all reviews for the product',
   })
-  async getReviewsForProduct(@Param('productId') productId: number) {
-    return this.reviewsService.getReviewsForProduct(productId);
+  async getReviewsForProduct(
+    @Param('productId') productId: number,
+    @Query() paginationDto: PaginationDto,
+  ) {
+    return this.reviewsService.getReviewsForProduct(+productId, paginationDto);
   }
 
   // get all reviews
@@ -57,9 +62,9 @@ export class ReviewsController {
   @ApiResponse({ status: 200, description: 'Return all reviews' })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 500, description: 'Server error' })
-  async getAllReviews() {
+  async getAllReviews(@Query() paginationDto: PaginationDto) {
     try {
-      const reviews = await this.reviewsService.findAll();
+      const reviews = await this.reviewsService.findAll(paginationDto);
 
       return reviews;
     } catch (error) {
@@ -118,7 +123,13 @@ export class ReviewsController {
     status: 200,
     description: 'Return all reviews for the customer',
   })
-  async getReviewsForCustomer(@Param('customerId') customerId: number) {
-    return this.reviewsService.getReviewsForCustomer(customerId);
+  async getReviewsForCustomer(
+    @Param('customerId') customerId: number,
+    @Query() paginationDto: PaginationDto,
+  ) {
+    return this.reviewsService.getReviewsForCustomer(
+      +customerId,
+      paginationDto,
+    );
   }
 }
