@@ -42,7 +42,17 @@ async function bootstrap(): Promise<void> {
       credentials: true,
     });
 
-    // Configure global pipes and filters
+    // Configure Swagger
+    const config = new DocumentBuilder()
+      .setTitle('Sparrow Cakes API')
+      .setDescription('API documentation for Sparrow Cakes backend')
+      .setVersion('1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    SwaggerModule.setup('api', app, document);
+
+    // Global pipes and filters
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -51,42 +61,26 @@ async function bootstrap(): Promise<void> {
         transformOptions: {
           enableImplicitConversion: true,
         },
+        validationError: {
+          target: false,
+        },
       }),
     );
+
     app.useGlobalFilters(new TypeORMExceptionFilter());
 
     // Configure body parser limits
     app.use(json({ limit: '50mb' }));
     app.use(urlencoded({ extended: true, limit: '50mb' }));
+
+    // Enable compression
     app.use(compression());
 
-    // Only enable Swagger documentation in development mode
-    if (nodeEnv === 'development') {
-      const config = new DocumentBuilder()
-        .setTitle('Sparrow Cakes API')
-        .setDescription('API documentation for Cakes By Sparrow backend')
-        .setVersion('1.0')
-        .addTag('cakes')
-        .addBearerAuth()
-        .build();
-
-      const document = SwaggerModule.createDocument(app, config);
-      SwaggerModule.setup('/api-docs', app, document, {
-        jsonDocumentUrl: '/api-docs.json',
-      });
-    }
-
-    // Start the server
     await app.listen(port);
     console.log(`Application is running on: http://localhost:${port}`);
 
     // Log initial memory usage
     logMemoryUsage();
-
-    // Setup periodic memory logging in development
-    if (nodeEnv === 'development') {
-      setInterval(logMemoryUsage, 300000); // Log every 5 minutes
-    }
   } catch (error) {
     console.error('Error during application bootstrap:', error);
     process.exit(1);

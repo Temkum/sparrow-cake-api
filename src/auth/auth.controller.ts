@@ -1,4 +1,3 @@
-import { UsersService } from './../users/users.service';
 import {
   Body,
   Controller,
@@ -11,10 +10,13 @@ import {
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { FirebaseService } from '../firebase/firebase.service';
 import { JwtService } from '@nestjs/jwt';
 import { EmailService } from 'src/email/email.service';
+import { UsersService } from './../users/users.service';
 
+@ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -25,13 +27,25 @@ export class AuthController {
     private emailService: EmailService,
   ) {}
 
-  @Post('/register')
-  signUp(@Body() registerDto: RegisterDto): Promise<{ token: string }> {
+  @Post('register')
+  @ApiOperation({ summary: 'Register a new user' })
+  @ApiResponse({
+    status: 201,
+    description: 'User successfully registered',
+  })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  async register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
   }
 
-  @Post('/login')
-  login(@Body() loginDto: LoginDto): Promise<{ token: string }> {
+  @Post('login')
+  @ApiOperation({ summary: 'Login user' })
+  @ApiResponse({
+    status: 200,
+    description: 'User successfully logged in',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);
   }
 

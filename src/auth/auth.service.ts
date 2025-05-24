@@ -33,7 +33,6 @@ export class AuthService {
     registerDto: RegisterDto,
   ): Promise<{ token: string; user: any }> {
     const { name, email, password } = registerDto;
-    const role = await this.rolesService.findOneByName('user');
 
     // Check if a user with the given email already exists
     const existingUser = await this.usersRepository.findOne({
@@ -58,11 +57,11 @@ export class AuthService {
       email,
       password: hashedPassword,
       isActive: true,
-      role: role.name,
+      role: 'user', // Set default role
     });
 
     await this.usersRepository.save(user);
-    const payload = { id: user.id };
+    const payload = { id: user.id, role: user.role };
     const token = this.jwtService.sign(payload);
 
     // Exclude the password field from the response
@@ -91,12 +90,13 @@ export class AuthService {
 
     const payload = { id: user.id, role: user.role };
     const token = this.jwtService.sign(payload);
+    const userRole = await this.rolesService.findOneByName(user.role);
 
     const userResponse = {
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role,
+      role: userRole.name,
       isActive: user.isActive,
     };
 
@@ -131,14 +131,15 @@ export class AuthService {
     // Step 4: Generate JWT token
     const payload = { id: user.id, role: user.role }; // Include role in the payload
     const token = this.jwtService.sign(payload);
+    const userRole = await this.rolesService.findOneByName(user.role);
 
     // Step 5: Prepare the user object for the response
     const userResponse = {
       id: user.id,
       name: user.name,
       email: user.email,
-      role: user.role, // Include the role
-      isActive: user.isActive, // Include the isActive status
+      role: userRole.name,
+      isActive: user.isActive,
     };
 
     return {
