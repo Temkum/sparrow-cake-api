@@ -539,24 +539,23 @@ export class OrdersService {
     }
   }
 
-  // New export functionality
+  // Export functionality with consistent data handling
   async exportOrders(
     exportDto: ExportOrdersDto,
   ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
     try {
       // Build query based on filters
       const where: FindOptionsWhere<Order> = { is_deleted: false };
+      const relations = ['customer']; // Always include customer relation
 
       // If specific IDs are provided, use them
-      if (exportDto.ids && exportDto.ids.length > 0) {
+      if (exportDto.ids?.length > 0) {
         where.id = In(exportDto.ids);
       }
 
       // Add search term filter if provided
-      if (exportDto.searchTerm) {
-        where.order_number = ILike(`%${exportDto.searchTerm}%`);
-        // Note: For more complex search across multiple fields,
-        // you may need to use QueryBuilder instead
+      if (exportDto.searchTerm?.trim()) {
+        where.order_number = ILike(`%${exportDto.searchTerm.trim()}%`);
       }
 
       // Add status filter if provided
@@ -575,25 +574,49 @@ export class OrdersService {
       // Query orders with pagination and filters
       const [orders] = await this.orderRepository.findAndCount({
         where,
-        relations: ['customer'],
+        relations,
         order,
-        take: exportDto.limit || 100,
-        skip: ((exportDto.page || 1) - 1) * (exportDto.limit || 100),
+        take: exportDto.limit || 10000, // Increased default limit for exports
+        skip: ((exportDto.page || 1) - 1) * (exportDto.limit || 10000),
       });
 
-      // Depending on format, generate the appropriate file
+      if (!orders || orders.length === 0) {
+        throw new BadRequestException('No orders found to export');
+      }
+
+      // Normalize order data
+      const normalizedOrders = await Promise.all(
+        orders.map(async (order) => ({
+          ...order,
+          items: Array.isArray(order.items) ? order.items : [],
+          shipping_cost:
+            typeof order.shipping_cost === 'string'
+              ? parseFloat(order.shipping_cost)
+              : order.shipping_cost || 0,
+          customer:
+            order.customer ||
+            (await this.customerRepository.findOne({
+              where: { id: order.customer_id },
+            })),
+        })),
+      );
+
+      // Generate the appropriate file based on format
       switch (exportDto.format) {
         case 'csv':
-          return this.generateCsv(orders);
-        case 'excel':
-          return this.generateExcel(orders);
+          return this.generateCsv(normalizedOrders);
+        case 'xlsx':
+          return this.generateExcel(normalizedOrders);
         case 'pdf':
-          return this.generatePdf(orders);
+          return this.generatePdf(normalizedOrders);
         default:
           throw new BadRequestException('Unsupported export format');
       }
     } catch (error) {
       console.error('Error exporting orders:', error);
+      if (error instanceof BadRequestException) {
+        throw error;
+      }
       throw new InternalServerErrorException('Failed to export orders');
     }
   }
@@ -602,15 +625,29 @@ export class OrdersService {
     orders: Order[],
   ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
     try {
+      console.log(`Generating CSV for ${orders.length} orders.`);
+
+      // Define CSV headers
+      const headers = [
+        'Order ID',
+        'Order Number',
+        'Customer Name',
+        'Status',
+        'Currency',
+        'Total Amount',
+        'Shipping Cost',
+        'Created Date',
+        'Address',
+        'City',
+        'State',
+        'Country',
+        'Notes',
+        'Items',
+      ];
+
       // Transform orders to a flat structure suitable for CSV
       const rows = await Promise.all(
         orders.map(async (order) => {
-          const customer =
-            order.customer ||
-            (await this.customerRepository.findOne({
-              where: { id: order.customer_id },
-            }));
-
           // Calculate total from items
           const totalAmount = Array.isArray(order.items)
             ? order.items.reduce(
@@ -620,32 +657,47 @@ export class OrdersService {
               )
             : 0;
 
-          return {
-            'Order ID': order.id,
-            'Order Number': order.order_number,
-            Customer: customer?.name || `Customer ${order.customer_id}`,
-            Status: order.status,
-            Currency: order.currency,
-            'Total Amount': totalAmount.toFixed(2),
-            'Shipping Cost':
-              typeof order.shipping_cost === 'string'
-                ? parseFloat(order.shipping_cost).toFixed(2)
-                : order.shipping_cost?.toFixed(2) || '0.00',
-            'Created Date': new Date(order.created_at)
-              .toISOString()
-              .split('T')[0],
-            Country: order.country || '',
-            Address: order.address || '',
-            City: order.city || '',
-            State: order.state || '',
-            Notes: order.notes || '',
-          };
+          // Format items as a readable string
+          const itemsString = Array.isArray(order.items)
+            ? (
+                await Promise.all(
+                  order.items.map(async (item) => {
+                    const productName = await this.getProductName(
+                      item.product_id,
+                    );
+                    return `${item.quantity}x ${productName} @ ${item.unit_price}`;
+                  }),
+                )
+              ).join('; ')
+            : '';
+
+          return [
+            order.id,
+            order.order_number,
+            order.customer?.name || `Customer ${order.customer_id}`,
+            order.status,
+            order.currency,
+            totalAmount.toFixed(2),
+            (typeof order.shipping_cost === 'string'
+              ? parseFloat(order.shipping_cost)
+              : order.shipping_cost || 0
+            ).toFixed(2),
+            new Date(order.created_at).toISOString().split('T')[0],
+            order.address || '',
+            order.city || '',
+            order.state || '',
+            order.country || '',
+            order.notes || '',
+            itemsString,
+          ];
         }),
       );
 
-      // Convert to CSV
-      const csvData = stringify(rows, { header: true });
+      // Convert to CSV with headers
+      const csvData = stringify([headers, ...rows]);
       const filename = `orders_export_${new Date().toISOString().split('T')[0]}.csv`;
+
+      console.log(`Generated CSV data length: ${csvData.length}`);
 
       return {
         data: Buffer.from(csvData),
@@ -662,6 +714,7 @@ export class OrdersService {
     orders: Order[],
   ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
     try {
+      console.log(`Generating Excel for ${orders.length} orders.`);
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet('Orders');
 
@@ -707,7 +760,7 @@ export class OrdersService {
             )
           : 0;
 
-        worksheet.addRow({
+        const rowData = {
           id: order.id,
           orderNumber: order.order_number,
           customer: customer?.name || `Customer ${order.customer_id}`,
@@ -724,7 +777,9 @@ export class OrdersService {
           city: order.city || '',
           state: order.state || '',
           notes: order.notes || '',
-        });
+        };
+        console.log('Excel Row Data:', rowData);
+        worksheet.addRow(rowData);
       }
 
       // Format number columns
@@ -735,6 +790,8 @@ export class OrdersService {
       const excelBuffer = await workbook.xlsx.writeBuffer();
       const buffer = Buffer.from(excelBuffer);
       const filename = `orders_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+
+      console.log(`Generated Excel data length: ${buffer.length}`);
 
       return {
         data: buffer,
@@ -753,6 +810,7 @@ export class OrdersService {
   ): Promise<{ data: Buffer; mimetype: string; filename: string }> {
     return new Promise(async (resolve, reject) => {
       try {
+        console.log(`Generating PDF for ${orders.length} orders.`);
         const buffers: Buffer[] = [];
         const doc = new PDFDocument({ margin: 50 });
 
@@ -761,11 +819,22 @@ export class OrdersService {
         doc.on('end', () => {
           const pdfData = Buffer.concat(buffers);
           const filename = `orders_export_${new Date().toISOString().split('T')[0]}.pdf`;
+          console.log(`Generated PDF data length: ${pdfData.length}`);
           resolve({
             data: pdfData,
             mimetype: 'application/pdf',
             filename,
           });
+        });
+
+        // Handle errors during PDF generation
+        doc.on('error', (error) => {
+          console.error('Error during PDF generation:', error);
+          reject(
+            new InternalServerErrorException(
+              'Failed to generate PDF export: ' + error.message,
+            ),
+          );
         });
 
         // Add title
@@ -863,21 +932,32 @@ export class OrdersService {
               )
             : 0;
 
-          doc.text(order.id.toString(), 50, tableRow);
-          doc.text(order.order_number, 50 + colWidths.id, tableRow);
+          const rowData = {
+            id: order.id,
+            orderNumber: order.order_number,
+            customer: customer?.name || `Customer ${order.customer_id}`,
+            status: order.status,
+            currency: order.currency,
+            totalAmount: totalAmount,
+            createdDate: new Date(order.created_at).toLocaleDateString(),
+          };
+          console.log('PDF Row Data:', rowData);
+
+          doc.text(String(rowData.id), 50, tableRow);
+          doc.text(rowData.orderNumber, 50 + colWidths.id, tableRow);
           doc.text(
-            customer?.name || `Customer ${order.customer_id}`,
+            rowData.customer,
             50 + colWidths.id + colWidths.orderNumber,
             tableRow,
             { width: colWidths.customer - 10 },
           );
           doc.text(
-            order.status,
+            rowData.status,
             50 + colWidths.id + colWidths.orderNumber + colWidths.customer,
             tableRow,
           );
           doc.text(
-            `${order.currency} ${totalAmount.toFixed(2)}`,
+            `${rowData.currency} ${rowData.totalAmount.toFixed(2)}`,
             50 +
               colWidths.id +
               colWidths.orderNumber +
@@ -886,7 +966,7 @@ export class OrdersService {
             tableRow,
           );
           doc.text(
-            new Date(order.created_at).toLocaleDateString(),
+            rowData.createdDate,
             50 +
               colWidths.id +
               colWidths.orderNumber +
@@ -923,5 +1003,12 @@ export class OrdersService {
         );
       }
     });
+  }
+
+  private async getProductName(product_id: number) {
+    const product = await this.productRepository.findOne({
+      where: { id: product_id },
+    });
+    return product?.name || `Product ${product_id}`;
   }
 }

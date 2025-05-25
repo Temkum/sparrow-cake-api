@@ -59,13 +59,13 @@ export class ExportOrdersDto {
 
   @ApiProperty({
     required: false,
-    enum: ['csv', 'excel', 'pdf'],
+    enum: ['csv', 'xlsx', 'pdf'],
     description: 'Export format',
   })
-  @IsIn(['csv', 'excel', 'pdf'], {
-    message: 'Format must be either csv, excel, or pdf',
+  @IsIn(['csv', 'xlsx', 'pdf'], {
+    message: 'Format must be either csv, xlsx, or pdf',
   })
-  format: 'csv' | 'excel' | 'pdf';
+  format: 'csv' | 'xlsx' | 'pdf';
 
   @ApiProperty({ required: false, description: 'Specific order IDs to export' })
   @IsOptional()
