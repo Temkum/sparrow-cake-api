@@ -16,7 +16,6 @@ import {
   ApiTags,
   ApiOperation,
   ApiResponse,
-  ApiQuery,
   ApiOkResponse,
 } from '@nestjs/swagger';
 import { OrdersService } from './orders.service';
@@ -118,23 +117,49 @@ export class OrdersController {
     return this.ordersService.removeMany(deleteOrdersDto.ids);
   }
 
-  @Get('export')
+  @Post('export')
   @ApiOperation({ summary: 'Export orders in CSV, Excel, or PDF format' })
   @ApiResponse({
     status: 200,
     description: 'Returns the exported file',
   })
-  @ApiQuery({ name: 'format', enum: ['csv', 'excel', 'pdf'], required: true })
   async exportOrders(
-    @Query() exportDto: ExportOrdersDto,
+    @Body() exportDto: ExportOrdersDto,
     @Res() res: Response,
   ): Promise<void> {
+    // Log the incoming request for debugging
+    console.log('Export request received:', JSON.stringify(exportDto, null, 2));
+
     const result = await this.ordersService.exportOrders(exportDto);
-    res.setHeader('Content-Type', result.mimetype);
+
+    res.setHeader('Content-Type', result.contentType);
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="${result.filename}"`,
     );
     res.send(result.data);
+  }
+
+  @Get('ids')
+  @ApiOperation({ summary: 'Get all orders IDs with pagination and filtering' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns paginated orders IDs with metadata',
+    type: Number,
+    isArray: true,
+  })
+  getAllFilteredOrdersIds(
+    @Query() filter: PaginateOrderDto,
+  ): Promise<number[]> {
+    return this.ordersService.getIds({
+      page: filter.page,
+      limit: filter.limit,
+      search: filter.search,
+      status: filter.status,
+      sortBy: filter.sortBy,
+      sortOrder: filter.sortOrder,
+      startDate: filter.startDate,
+      endDate: filter.endDate,
+    } as any); // Temporary type assertion to fix the type mismatch
   }
 }

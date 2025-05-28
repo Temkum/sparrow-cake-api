@@ -1,75 +1,56 @@
 import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsEnum,
-  IsOptional,
-  IsString,
-  IsNumber,
-  IsArray,
-  IsIn,
-} from 'class-validator';
-import { OrderStatus } from '../entities/order.entity';
+import { IsEnum, IsOptional, IsString, IsArray, IsIn } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
+import { OrderStatus } from '../entities/order.entity';
 
-export class ExportOrdersDto {
-  @ApiProperty({ required: false, description: 'Page number for pagination' })
-  @IsOptional()
-  @IsNumber()
-  @Type(() => Number)
-  page?: number;
-
-  @ApiProperty({ required: false, description: 'Number of items per page' })
-  @IsOptional()
-  @IsNumber()
-  @Type(() => Number)
-  limit?: number;
-
-  @ApiProperty({
-    required: false,
-    description: 'Search term for filtering orders',
-  })
+export class ExportOrderFilterDto {
+  @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
   searchTerm?: string;
 
-  @ApiProperty({ required: false, description: 'Field to sort by' })
+  @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
   sortBy?: string;
 
-  @ApiProperty({
-    required: false,
-    enum: ['ASC', 'DESC'],
-    description: 'Sort direction',
-  })
+  @ApiProperty({ required: false, enum: ['ASC', 'DESC'] })
   @IsOptional()
-  @IsEnum(['ASC', 'DESC'], {
-    message: 'Sort direction must be either ASC or DESC',
-  })
-  @Transform(({ value }) => value?.toUpperCase())
+  @IsIn(['ASC', 'DESC'])
   sortDirection?: 'ASC' | 'DESC';
 
-  @ApiProperty({
-    required: false,
-    enum: OrderStatus,
-    description: 'Filter by order status',
-  })
+  @ApiProperty({ required: false, enum: OrderStatus })
   @IsOptional()
-  @IsEnum(OrderStatus, { message: 'Invalid order status' })
+  @Transform(({ value }) => {
+    if (!value || value === 'all') return undefined;
+    return value;
+  })
+  @IsEnum(OrderStatus)
   status?: OrderStatus;
 
-  @ApiProperty({
-    required: false,
-    enum: ['csv', 'xlsx', 'pdf'],
-    description: 'Export format',
-  })
-  @IsIn(['csv', 'xlsx', 'pdf'], {
-    message: 'Format must be either csv, xlsx, or pdf',
-  })
-  format: 'csv' | 'xlsx' | 'pdf';
-
-  @ApiProperty({ required: false, description: 'Specific order IDs to export' })
+  @ApiProperty({ required: false, type: [Number] })
   @IsOptional()
   @IsArray()
   @Type(() => Number)
-  ids?: number[];
+  @Transform(({ value }) => {
+    if (!value) return undefined;
+    if (typeof value === 'string') {
+      return value.split(',').map(Number);
+    }
+    if (Array.isArray(value)) {
+      return value.map(Number);
+    }
+    return undefined;
+  })
+  selectedIds?: number[];
+}
+
+export class ExportOrdersDto {
+  @ApiProperty({ enum: ['csv', 'xlsx', 'pdf'] })
+  @IsIn(['csv', 'xlsx', 'pdf'])
+  format: 'csv' | 'xlsx' | 'pdf';
+
+  @ApiProperty({ type: ExportOrderFilterDto })
+  @Type(() => ExportOrderFilterDto)
+  filter: ExportOrderFilterDto;
 }
