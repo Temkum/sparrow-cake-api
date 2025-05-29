@@ -1,6 +1,12 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { Review } from '../entities/review.entity';
-import { IsNumber, IsString, IsNotEmpty } from 'class-validator';
+import {
+  IsNumber,
+  IsString,
+  IsNotEmpty,
+  IsBoolean,
+  IsOptional,
+} from 'class-validator';
 
 export class CreateReviewDto extends PartialType(Review) {
   @IsNumber()
@@ -18,4 +24,8 @@ export class CreateReviewDto extends PartialType(Review) {
   @IsNumber()
   @IsNotEmpty()
   customer_id: number;
+
+  @IsBoolean()
+  @IsOptional()
+  display?: boolean;
 }

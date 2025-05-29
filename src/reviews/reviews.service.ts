@@ -1,10 +1,17 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+  BadRequestException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Review } from './entities/review.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { UpdateReviewDto } from './dto/update-review.dto';
 import { Product } from '../products/entities/product.entity';
 import { Customer } from '../customers/entities/customer.entity';
+import { User } from '../users/entities/user.entity'; // Assuming you have a User entity
 import { PaginationDto } from './dto/pagination.dto';
 import { PaginatedResponse } from './interfaces/paginated-response.interface';
 
@@ -19,36 +26,71 @@ export class ReviewsService {
 
     @InjectRepository(Customer)
     private readonly customersRepository: Repository<Customer>,
+
+    @InjectRepository(User)
+    private readonly usersRepository: Repository<User>,
   ) {}
 
-  async createReview(createReviewDto: CreateReviewDto) {
-    // Find the product using the productId from the DTO
-    const product = await this.productsRepository.findOne({
-      where: { id: createReviewDto.product_id },
-    });
+  async createReview(createReviewDto: CreateReviewDto, userId: number) {
+    try {
+      // Find the product
+      const product = await this.productsRepository.findOne({
+        where: { id: createReviewDto.product_id },
+      });
 
-    if (!product) {
-      throw new NotFoundException('Product not found');
+      if (!product) {
+        throw new NotFoundException('Product not found');
+      }
+
+      // Find the user
+      const user = await this.usersRepository.findOne({
+        where: { id: userId },
+      });
+
+      if (!user) {
+        throw new NotFoundException('User not found');
+      }
+
+      // Find or create customer if customer_id is provided
+      let customer = null;
+      if (createReviewDto.customer_id) {
+        customer = await this.customersRepository.findOne({
+          where: { id: createReviewDto.customer_id },
+        });
+
+        if (!customer) {
+          throw new NotFoundException('Customer not found');
+        }
+      }
+
+      // Check if user already reviewed this product
+      const existingReview = await this.reviewsRepository.findOne({
+        where: {
+          user: { id: userId },
+          product: { id: createReviewDto.product_id },
+          is_deleted: false,
+        },
+      });
+
+      if (existingReview) {
+        throw new BadRequestException('You have already reviewed this product');
+      }
+
+      // Create the review
+      const review = this.reviewsRepository.create({
+        rating: createReviewDto.rating,
+        comment: createReviewDto.comment,
+        display: createReviewDto.display ?? true,
+        user,
+        product,
+        customer,
+      });
+
+      return await this.reviewsRepository.save(review);
+    } catch (error) {
+      console.error('Error creating review:', error);
+      throw error;
     }
-
-    // Find the customer using the customerId from the DTO
-    const customer = await this.customersRepository.findOne({
-      where: { id: createReviewDto.customer_id },
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer not found');
-    }
-
-    // Create the review and associate the customer and product
-    const review = this.reviewsRepository.create({
-      rating: createReviewDto.rating,
-      comment: createReviewDto.comment,
-      customer, // Associate the review with the customer
-      product, // Associate the review with the product
-    });
-
-    return this.reviewsRepository.save(review);
   }
 
   // Get all reviews with pagination
@@ -91,7 +133,7 @@ export class ReviewsService {
       );
 
       return {
-        data: processedReviews,
+        items: processedReviews,
         meta: {
           total,
           page,
@@ -126,6 +168,7 @@ export class ReviewsService {
         where: {
           product: { id: productId },
           is_deleted: false,
+          display: true, // Only show reviews that are set to display
         },
         relations: ['product', 'user', 'customer'],
         order: { created_at: 'DESC' },
@@ -141,8 +184,14 @@ export class ReviewsService {
             });
 
             if (customer) {
-              const { id, name, email, phone } = customer;
-              review.customer = { id, name, email, phone } as Customer;
+              const { id, name, email, phone, image_url } = customer;
+              review.customer = {
+                id,
+                name,
+                email,
+                phone,
+                image_url,
+              } as Customer;
             }
           }
           return review;
@@ -150,7 +199,7 @@ export class ReviewsService {
       );
 
       return {
-        data: processedReviews,
+        items: processedReviews,
         meta: {
           total,
           page,
@@ -209,7 +258,7 @@ export class ReviewsService {
       });
 
       return {
-        data: processedReviews,
+        items: processedReviews,
         meta: {
           total,
           page,
@@ -226,41 +275,109 @@ export class ReviewsService {
     }
   }
 
-  // update review
+  // Get reviews for a user with pagination
+  async getReviewsForUser(
+    userId: number,
+    paginationDto: PaginationDto,
+  ): Promise<PaginatedResponse<Review>> {
+    try {
+      const { page = 1, limit = 10 } = paginationDto;
+      const skip = (page - 1) * limit;
+
+      const user = await this.usersRepository.findOne({
+        where: { id: userId },
+      });
+
+      if (!user) {
+        throw new NotFoundException('User not found');
+      }
+
+      const [reviews, total] = await this.reviewsRepository.findAndCount({
+        where: {
+          user: { id: userId },
+          is_deleted: false,
+        },
+        relations: ['product', 'user', 'customer'],
+        order: { created_at: 'DESC' },
+        skip,
+        take: limit,
+      });
+
+      return {
+        items: reviews,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      };
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw error;
+      }
+      console.error('Error fetching reviews for user:', error);
+      throw error;
+    }
+  }
+
+  // Update review
   async updateReview(
     id: number,
-    rating: number,
-    comment: string,
-    display: boolean,
-    product_id: number,
-    customer_id: number,
+    updateReviewDto: UpdateReviewDto,
   ): Promise<Review> {
-    // Find the review with relations to ensure product and customer are loaded
-    const review = await this.reviewsRepository.findOne({
-      where: { id },
-      relations: ['product', 'customer'],
-    });
+    try {
+      // Find the review with relations
+      const review = await this.reviewsRepository.findOne({
+        where: { id, is_deleted: false },
+        relations: ['product', 'customer', 'user'],
+      });
 
-    if (!review) {
-      throw new NotFoundException('Review not found');
+      if (!review) {
+        throw new NotFoundException('Review not found');
+      }
+
+      // Update the review fields
+      if (updateReviewDto.rating !== undefined) {
+        review.rating = updateReviewDto.rating;
+      }
+      if (updateReviewDto.comment !== undefined) {
+        review.comment = updateReviewDto.comment;
+      }
+      if (updateReviewDto.display !== undefined) {
+        review.display = updateReviewDto.display;
+      }
+
+      // Update product if provided
+      if (updateReviewDto.product_id) {
+        const product = await this.productsRepository.findOne({
+          where: { id: updateReviewDto.product_id },
+        });
+        if (!product) {
+          throw new NotFoundException('Product not found');
+        }
+        review.product = product;
+      }
+
+      // Update customer if provided
+      if (updateReviewDto.customer_id) {
+        const customer = await this.customersRepository.findOne({
+          where: { id: updateReviewDto.customer_id },
+        });
+        if (!customer) {
+          throw new NotFoundException('Customer not found');
+        }
+        review.customer = customer;
+      }
+
+      review.is_edited = true;
+      review.updated_at = new Date();
+
+      return await this.reviewsRepository.save(review);
+    } catch (error) {
+      console.error('Error updating review:', error);
+      throw error;
     }
-
-    // Update basic properties
-    review.rating = rating;
-    review.comment = comment;
-    review.is_edited = true;
-    review.display = display;
-
-    // Create references to product and customer instead of trying to modify them directly
-    if (product_id) {
-      review.product = { id: product_id } as Product;
-    }
-
-    if (customer_id) {
-      review.customer = { id: customer_id } as Customer;
-    }
-
-    return this.reviewsRepository.save(review);
   }
 
   // Get a specific review
@@ -268,22 +385,20 @@ export class ReviewsService {
     try {
       const review = await this.reviewsRepository.findOne({
         where: { id, is_deleted: false },
-        relations: ['product', 'user', 'customer'], // Include customer relation
+        relations: ['product', 'user', 'customer'],
       });
 
       if (!review) {
         throw new NotFoundException('Review not found');
       }
 
-      // Handle customer to avoid circular references and ensure data is included
+      // Handle customer data
       if (review.customer?.id) {
-        // Fetch customer data separately to ensure we have it
         const customer = await this.customersRepository.findOne({
           where: { id: review.customer.id },
         });
 
         if (customer) {
-          // Create a clean customer object with only necessary fields
           const { id, name, email, phone, image_url } = customer;
           review.customer = {
             id,
@@ -306,13 +421,28 @@ export class ReviewsService {
   }
 
   // Delete a review (soft delete)
-  async deleteReview(id: number): Promise<void> {
-    const review = await this.reviewsRepository.findOne({ where: { id } });
-    if (!review) {
-      throw new NotFoundException('Review not found');
+  async deleteReview(id: number, userId: number): Promise<void> {
+    try {
+      const review = await this.reviewsRepository.findOne({
+        where: { id, is_deleted: false },
+        relations: ['user'],
+      });
+
+      if (!review) {
+        throw new NotFoundException('Review not found');
+      }
+
+      // Check if the user owns this review
+      if (review.user.id !== userId) {
+        throw new ForbiddenException('You can only delete your own reviews');
+      }
+
+      review.is_deleted = true;
+      review.deleted_at = new Date();
+      await this.reviewsRepository.save(review);
+    } catch (error) {
+      console.error('Error deleting review:', error);
+      throw error;
     }
-    review.is_deleted = true;
-    review.deleted_at = new Date();
-    await this.reviewsRepository.save(review);
   }
 }

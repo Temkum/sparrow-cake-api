@@ -6,7 +6,10 @@ import {
   Body,
   UseGuards,
   Put,
+  Delete,
   Query,
+  Logger,
+  Request,
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 import { ProductsService } from '../products/products.service';
@@ -18,6 +21,7 @@ import {
   ApiResponse,
   ApiBody,
   ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { PaginationDto } from './dto/pagination.dto';
@@ -31,14 +35,30 @@ export class ReviewsController {
   ) {}
 
   // Create a review for a specific product
-  @UseGuards(AuthGuard('jwt')) // Ensure only authenticated users can submit reviews
+  @UseGuards(AuthGuard('jwt'))
   @Post()
+  @ApiBearerAuth() // Add this for Swagger documentation
   @ApiOperation({ summary: 'Create a new review' })
-  @ApiBody({ type: CreateReviewDto }) // Request body schema
+  @ApiBody({ type: CreateReviewDto })
   @ApiResponse({ status: 201, description: 'Review created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
-  async createReview(@Body() createReviewDto: CreateReviewDto) {
-    return this.reviewsService.createReview(createReviewDto);
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async createReview(@Body() createReviewDto: CreateReviewDto, @Request() req) {
+    try {
+      // Extract user ID from JWT token
+      const userId = req.user?.id || req.user?.sub;
+      Logger.log('Creating review for user:', userId);
+      Logger.log('Review data:', createReviewDto);
+
+      if (!userId) {
+        throw new Error('User ID not found in token');
+      }
+
+      return await this.reviewsService.createReview(createReviewDto, userId);
+    } catch (error) {
+      Logger.error('[ERROR] Failed to create review:', error);
+      throw error;
+    }
   }
 
   // Get all reviews for a specific product
@@ -53,7 +73,17 @@ export class ReviewsController {
     @Param('productId') productId: number,
     @Query() paginationDto: PaginationDto,
   ) {
-    return this.reviewsService.getReviewsForProduct(+productId, paginationDto);
+    try {
+      const reviews = await this.reviewsService.getReviewsForProduct(
+        +productId,
+        paginationDto,
+      );
+      Logger.log('Reviews fetched successfully for product:', productId);
+      return reviews;
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch reviews:', error);
+      throw error;
+    }
   }
 
   // get all reviews
@@ -65,10 +95,10 @@ export class ReviewsController {
   async getAllReviews(@Query() paginationDto: PaginationDto) {
     try {
       const reviews = await this.reviewsService.findAll(paginationDto);
-
+      Logger.log('All reviews fetched successfully');
       return reviews;
     } catch (error) {
-      console.error('[ERROR] Failed to fetch reviews:', error);
+      Logger.error('[ERROR] Failed to fetch reviews:', error);
       throw error;
     }
   }
@@ -76,44 +106,80 @@ export class ReviewsController {
   // update review
   @UseGuards(AuthGuard('jwt'))
   @Put(':id')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Update a review' })
-  @ApiParam({ name: 'id', type: 'number' }) // Parameter description
-  @ApiBody({ type: UpdateReviewDto }) // Request body schema
+  @ApiParam({ name: 'id', type: 'number' })
+  @ApiBody({ type: UpdateReviewDto })
   @ApiResponse({ status: 200, description: 'Review updated successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Not your review' })
   @ApiResponse({ status: 404, description: 'Review not found' })
   async updateReview(
     @Param('id') id: number,
     @Body() updateData: UpdateReviewDto,
+    @Request() req,
   ) {
-    return this.reviewsService.updateReview(
-      id,
-      updateData.rating,
-      updateData.comment,
-      updateData.display,
-      updateData.product_id,
-      updateData.customer_id,
-    );
+    try {
+      const userId = req.user?.id || req.user?.sub;
+      Logger.log('Updating review with ID:', id);
+      Logger.log('User ID:', userId);
+      Logger.log('Review data:', updateData);
+
+      if (!userId) {
+        throw new Error('User ID not found in token');
+      }
+
+      return await this.reviewsService.updateReview(+id, updateData);
+    } catch (error) {
+      Logger.error('[ERROR] Failed to update review:', error);
+      throw error;
+    }
   }
 
-  // Delete a review
+  // Delete a review - Changed from POST to DELETE
   @UseGuards(AuthGuard('jwt'))
-  @Post(':id/delete')
+  @Delete(':id')
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete a review' })
-  @ApiParam({ name: 'id', type: 'number' }) // Parameter description
+  @ApiParam({ name: 'id', type: 'number' })
   @ApiResponse({ status: 200, description: 'Review deleted successfully' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Not your review' })
   @ApiResponse({ status: 404, description: 'Review not found' })
-  async deleteReview(@Param('id') id: number) {
-    return this.reviewsService.deleteReview(id);
+  async deleteReview(@Param('id') id: number, @Request() req) {
+    try {
+      const userId = req.user?.id || req.user?.sub;
+      Logger.log('Deleting review with ID:', id);
+      Logger.log('User ID:', userId);
+
+      if (!userId) {
+        throw new Error('User ID not found in token');
+      }
+
+      const deletedReview = await this.reviewsService.deleteReview(+id, userId);
+      Logger.log('Review deleted successfully:', deletedReview);
+      return { message: 'Review deleted successfully' };
+    } catch (error) {
+      Logger.error('[ERROR] Failed to delete review:', error);
+      throw error;
+    }
   }
 
   // Get a review by ID
   @Get(':id')
-  @ApiOperation({ summary: 'Get a review by ID' }) // Endpoint description
-  @ApiParam({ name: 'id', type: 'number' }) // Parameter description
+  @ApiOperation({ summary: 'Get a review by ID' })
+  @ApiParam({ name: 'id', type: 'number' })
   @ApiResponse({ status: 200, description: 'Return the review' })
   @ApiResponse({ status: 404, description: 'Review not found' })
   async getReviewById(@Param('id') id: number) {
-    return this.reviewsService.findOne(id);
+    try {
+      const review = await this.reviewsService.findOne(+id);
+      Logger.log('Review fetched successfully:', review.id);
+      return review;
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch review:', error);
+      throw error;
+    }
   }
 
   @Get('customer/:customerId')
@@ -127,9 +193,47 @@ export class ReviewsController {
     @Param('customerId') customerId: number,
     @Query() paginationDto: PaginationDto,
   ) {
-    return this.reviewsService.getReviewsForCustomer(
-      +customerId,
-      paginationDto,
-    );
+    try {
+      const reviews = await this.reviewsService.getReviewsForCustomer(
+        +customerId,
+        paginationDto,
+      );
+      Logger.log('Reviews fetched successfully for customer:', customerId);
+      return reviews;
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch reviews:', error);
+      throw error;
+    }
+  }
+
+  // Get reviews for the authenticated user
+  @UseGuards(AuthGuard('jwt'))
+  @Get('my-reviews')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get all reviews for the authenticated user' })
+  @ApiResponse({
+    status: 200,
+    description: 'Return all reviews for the authenticated user',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMyReviews(@Query() paginationDto: PaginationDto, @Request() req) {
+    try {
+      const userId = req.user?.id || req.user?.sub;
+      Logger.log('Fetching reviews for authenticated user:', userId);
+
+      if (!userId) {
+        throw new Error('User ID not found in token');
+      }
+
+      const reviews = await this.reviewsService.getReviewsForUser(
+        userId,
+        paginationDto,
+      );
+      Logger.log('User reviews fetched successfully');
+      return reviews;
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch user reviews:', error);
+      throw error;
+    }
   }
 }
