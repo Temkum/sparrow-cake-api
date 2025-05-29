@@ -740,7 +740,10 @@ export class OrdersService {
           );
         }
 
-        if (filter.status && filter.status !== 'all') {
+        if (
+          filter.status &&
+          Object.values(OrderStatus).includes(filter.status as OrderStatus)
+        ) {
           query.andWhere('order.status = :status', { status: filter.status });
         }
       }
