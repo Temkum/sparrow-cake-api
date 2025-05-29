@@ -707,9 +707,13 @@ export class OrdersService {
   }
 
   async exportOrders(
+    format: 'csv' | 'xlsx' | 'pdf',
     exportDto: ExportOrdersDto,
   ): Promise<{ data: Buffer; filename: string; contentType: string }> {
     try {
+      console.log('Export format:', format);
+      console.log('Export DTO:', JSON.stringify(exportDto, null, 2));
+
       // Build the query based on the filter
       const query = this.orderRepository
         .createQueryBuilder('order')
@@ -730,6 +734,7 @@ export class OrdersService {
           throw new BadRequestException('No valid IDs provided for export');
         }
 
+        console.log('Exporting orders with IDs:', validIds);
         query.andWhere('order.id IN (:...ids)', { ids: validIds });
       } else {
         // Otherwise, apply other filters if no specific IDs are selected
@@ -763,7 +768,7 @@ export class OrdersService {
       let data: Buffer;
       let contentType: string;
 
-      switch (exportDto.format) {
+      switch (format) {
         case 'csv':
           data = await this.generateCsvExport(orders);
           contentType = 'text/csv';

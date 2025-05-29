@@ -11,6 +11,7 @@ import {
   Query,
   Res,
   ParseIntPipe,
+  Logger,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -117,27 +118,48 @@ export class OrdersController {
     return this.ordersService.removeMany(deleteOrdersDto.ids);
   }
 
-  @Post('export')
+  @Post('export/:format')
   @ApiOperation({ summary: 'Export orders in CSV, Excel, or PDF format' })
   @ApiResponse({
     status: 200,
     description: 'Returns the exported file',
   })
   async exportOrders(
+    @Param('format') format: 'csv' | 'xlsx' | 'pdf',
     @Body() exportDto: ExportOrdersDto,
     @Res() res: Response,
   ): Promise<void> {
-    // Log the incoming request for debugging
-    console.log('Export request received:', JSON.stringify(exportDto, null, 2));
+    try {
+      // Log the incoming request for debugging
+      Logger.log('Export format:', format);
+      Logger.log(
+        'Export request received:',
+        JSON.stringify(exportDto, null, 2),
+      );
 
-    const result = await this.ordersService.exportOrders(exportDto);
+      // Validate format
+      if (!['csv', 'xlsx', 'pdf'].includes(format)) {
+        throw new Error(
+          `Invalid format: ${format}. Must be one of: csv, xlsx, pdf`,
+        );
+      }
 
-    res.setHeader('Content-Type', result.contentType);
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${result.filename}"`,
-    );
-    res.send(result.data);
+      const result = await this.ordersService.exportOrders(format, exportDto);
+
+      Logger.log(
+        `Export generated successfully: ${result.filename} (${result.contentType})`,
+      );
+
+      res.setHeader('Content-Type', result.contentType);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${result.filename}"`,
+      );
+      res.send(result.data);
+    } catch (error) {
+      Logger.error('Error exporting orders:', error);
+      throw error;
+    }
   }
 
   @Get('ids')

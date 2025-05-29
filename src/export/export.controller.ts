@@ -6,7 +6,7 @@ import * as fs from 'fs';
 
 export class ExportDto {
   format: 'csv' | 'xlsx' | 'pdf';
-  filters?: ExportFilters;
+  filter?: ExportFilters;
 }
 
 @Controller('export')
@@ -15,19 +15,19 @@ export class ExportController {
 
   @Post('orders')
   async exportOrders(@Body() exportDto: ExportDto) {
-    const { format, filters = {} } = exportDto;
+    const { format, filter = {} } = exportDto;
 
     let fileName: string;
 
     switch (format) {
       case 'csv':
-        fileName = await this.exportService.exportToCSV(filters);
+        fileName = await this.exportService.exportToCSV(filter);
         break;
       case 'xlsx':
-        fileName = await this.exportService.exportToXLSX(filters);
+        fileName = await this.exportService.exportToXLSX(filter);
         break;
       case 'pdf':
-        fileName = await this.exportService.exportToPDF(filters);
+        fileName = await this.exportService.exportToPDF(filter);
         break;
       default:
         throw new Error('Unsupported export format');
