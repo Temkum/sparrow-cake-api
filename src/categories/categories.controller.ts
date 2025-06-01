@@ -11,6 +11,7 @@ import {
   UploadedFile,
   UseGuards,
   Query,
+  Logger,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { Category } from './entities/category.entity';
@@ -47,13 +48,18 @@ export class CategoriesController {
     @Query('sortOrder') sortOrder: 'ASC' | 'DESC' = 'ASC',
     @Query('search') search?: string,
   ) {
-    return this.categoriesService.findAllPaginated({
-      page,
-      limit,
-      sortBy,
-      sortOrder,
-      search,
-    });
+    try {
+      return this.categoriesService.findAllPaginated({
+        page,
+        limit,
+        sortBy,
+        sortOrder,
+        search,
+      });
+    } catch (error) {
+      Logger.error('Error fetching categories:', error);
+      throw error;
+    }
   }
 
   @Get(':id')
@@ -93,11 +99,16 @@ export class CategoriesController {
     @Body() category: UpdateCategoryDto,
     @UploadedFile() image?: Express.Multer.File,
   ) {
-    return this.categoriesService.updateWithImageManagement(
-      +id,
-      category,
-      image,
-    );
+    try {
+      return this.categoriesService.updateWithImageManagement(
+        +id,
+        category,
+        image,
+      );
+    } catch (error) {
+      Logger.error('Error updating category:', error);
+      throw error;
+    }
   }
 
   @UseGuards(AuthGuard('jwt'))

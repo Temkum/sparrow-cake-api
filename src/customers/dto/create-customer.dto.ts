@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import { IsString, IsOptional, IsEmail, ValidateIf } from 'class-validator';
 
 export class CreateCustomerDto {
@@ -11,7 +12,8 @@ export class CreateCustomerDto {
   @IsEmail(undefined, {
     message: 'If provided, email must be a valid email address',
   })
-  email?: string;
+  @Transform(({ value }) => (value === '' ? null : value))
+  email?: string | null;
 
   @IsString()
   phone: string;

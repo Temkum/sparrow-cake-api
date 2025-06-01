@@ -1,13 +1,20 @@
-import { Product } from '../../products/entities/product.entity';
+import { IsString, IsBoolean, IsOptional } from 'class-validator';
 
 export class CreateCategoryDto {
-  id: number;
+  @IsString()
   name: string;
+
+  @IsString()
+  @IsOptional()
   description?: string;
+
+  @IsString()
+  @IsOptional()
   imageUrl?: string;
+
+  @IsString()
   slug: string;
-  products?: Product[];
+
+  @IsBoolean()
   isActive: boolean;
-  createdAt?: Date;
-  updatedAt?: Date;
 }
