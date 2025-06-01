@@ -4,7 +4,6 @@ import {
   Get,
   Post,
   Body,
-  Patch,
   Param,
   Delete,
   UseInterceptors,
@@ -13,11 +12,10 @@ import {
   Query,
   Logger,
   ParseIntPipe,
+  Patch,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { Category } from './entities/category.entity';
-import { UpdateCategoryDto } from './dto/update-category.dto';
-import { CreateCategoryDto } from './dto/create-category.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
@@ -72,11 +70,12 @@ export class CategoriesController {
   @UseGuards(AuthGuard('jwt'))
   @UseInterceptors(FileInterceptor('image'))
   async create(
-    @Body() category: CreateCategoryDto,
+    @Body() category: any,
     @UploadedFile() image?: Express.Multer.File,
   ): Promise<Category> {
-    if (!category.isActive) {
-      category.isActive = true;
+    if (category.isActive !== undefined) {
+      category.isActive =
+        String(category.isActive).toLowerCase() === 'true' ? true : false;
     }
 
     if (image) {
@@ -93,15 +92,14 @@ export class CategoriesController {
   @UseInterceptors(FileInterceptor('image'))
   async update(
     @Param('id', ParseIntPipe) id: number,
-    @Body() category: UpdateCategoryDto,
+    @Body() category: any,
     @UploadedFile() image?: Express.Multer.File,
   ) {
     try {
-      console.log('Controller received update request:', {
-        id,
-        category,
-        hasImage: !!image,
-      });
+      if (category.isActive !== undefined) {
+        category.isActive =
+          String(category.isActive).toLowerCase() === 'true' ? true : false;
+      }
 
       const result = await this.categoriesService.updateWithImageManagement(
         id,
@@ -123,7 +121,15 @@ export class CategoriesController {
 
   @UseGuards(AuthGuard('jwt'))
   @Delete()
-  remove(@Body() ids: number[]): Promise<void> {
-    return this.categoriesService.removeMany(ids);
+  async remove(@Body() data: { ids: number[] }): Promise<void> {
+    try {
+      const deletedCategories = await this.categoriesService.removeMany(
+        data.ids,
+      );
+      return deletedCategories;
+    } catch (error) {
+      Logger.error('Error deleting categories:', error);
+      throw error;
+    }
   }
 }

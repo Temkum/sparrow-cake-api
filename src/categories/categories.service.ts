@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Category } from './entities/category.entity';
 import { Repository, In, Like } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -21,9 +21,9 @@ export class CategoriesService {
   ): Promise<{ data: Category[]; total: number }> {
     const [data, total] = await this.categoriesRepository.findAndCount({
       relations: ['products'],
-      order: { created_at: 'DESC' }, // Sort by latest creation date
-      skip: (page - 1) * limit, // Skip records for pagination
-      take: limit, // Limit the number of records returned
+      order: { created_at: 'DESC' },
+      skip: (page - 1) * limit,
+      take: limit,
     });
 
     return { data, total };
@@ -126,7 +126,7 @@ export class CategoriesService {
   ): Promise<Category> {
     console.log('Service updating category:', {
       id,
-      categoryData,
+      categoryData: categoryData,
       hasImage: !!image,
     });
 
@@ -179,14 +179,15 @@ export class CategoriesService {
       updates.slug = updateCategoryDto.slug;
     if (updateCategoryDto.description !== undefined)
       updates.description = updateCategoryDto.description;
-    if (updateCategoryDto.isActive !== undefined)
-      updates.isActive = updateCategoryDto.isActive;
     if (updateCategoryDto.imageUrl !== undefined)
       updates.imageUrl = updateCategoryDto.imageUrl;
+    if (updateCategoryDto.isActive !== undefined)
+      updates.isActive = updateCategoryDto.isActive;
 
     updates.updated_at = new Date();
 
     await this.categoriesRepository.update(id, updates);
+
     return this.categoriesRepository.findOneBy({ id });
   }
 
@@ -213,11 +214,22 @@ export class CategoriesService {
   }
 
   async removeMany(ids: number[]): Promise<void> {
-    // Correct way to get just the categories
+    Logger.log('service deleting categories with IDs:', ids);
+
+    if (!ids || !Array.isArray(ids) || ids.length === 0) {
+      throw new Error('No category IDs provided for deletion');
+    }
+
+    // Find categories to be deleted
     const categories = await this.categoriesRepository.find({
       where: { id: In(ids) },
     });
 
+    if (categories.length === 0) {
+      throw new NotFoundException('No categories found with the provided IDs');
+    }
+
+    // Delete associated images first
     for (const category of categories) {
       if (category.imageUrl) {
         try {
@@ -227,11 +239,13 @@ export class CategoriesService {
             `Failed to delete image for category ${category.id}:`,
             error.message || error,
           );
+          // Continue with deletion even if image deletion fails
         }
       }
     }
 
-    await this.categoriesRepository.delete(ids);
+    // Delete the categories
+    await this.categoriesRepository.remove(categories);
   }
 
   async searchCategories({
