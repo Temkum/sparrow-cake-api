@@ -74,7 +74,7 @@ export const getDatabaseConfig = (configService: ConfigService) => {
       // Disable synchronize to prevent schema conflicts
       synchronize: false,
       autoLoadEntities: true,
-      logging: true,
+      logging: false,
       migrations: [__dirname + '/../database/migrations/*{.ts,.js}'],
       migrationsRun: false,
     };

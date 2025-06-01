@@ -12,12 +12,13 @@ import {
   UseGuards,
   Query,
   Logger,
+  ParseIntPipe,
 } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
 import { Category } from './entities/category.entity';
 import { UpdateCategoryDto } from './dto/update-category.dto';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { CreateCategoryDto } from './dto/create-category.dto';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiOkResponse, ApiQuery } from '@nestjs/swagger';
 
@@ -74,10 +75,6 @@ export class CategoriesController {
     @Body() category: CreateCategoryDto,
     @UploadedFile() image?: Express.Multer.File,
   ): Promise<Category> {
-    if (typeof category.isActive === 'string') {
-      category.isActive = category.isActive === 'true' ? true : false;
-    }
-
     if (!category.isActive) {
       category.isActive = true;
     }
@@ -95,16 +92,23 @@ export class CategoriesController {
   @Patch(':id')
   @UseInterceptors(FileInterceptor('image'))
   async update(
-    @Param('id') id: number,
+    @Param('id', ParseIntPipe) id: number,
     @Body() category: UpdateCategoryDto,
     @UploadedFile() image?: Express.Multer.File,
   ) {
     try {
-      return this.categoriesService.updateWithImageManagement(
-        +id,
+      console.log('Controller received update request:', {
+        id,
+        category,
+        hasImage: !!image,
+      });
+
+      const result = await this.categoriesService.updateWithImageManagement(
+        id,
         category,
         image,
       );
+      return result;
     } catch (error) {
       Logger.error('Error updating category:', error);
       throw error;

@@ -124,34 +124,41 @@ export class CategoriesService {
     categoryData: UpdateCategoryDto,
     image?: Express.Multer.File,
   ): Promise<Category> {
+    console.log('Service updating category:', {
+      id,
+      categoryData,
+      hasImage: !!image,
+    });
+
     const category = await this.categoriesRepository.findOneBy({ id });
     if (!category) {
       throw new NotFoundException(`Category with ID ${id} not found`);
     }
 
-    // Handle image removal
-    if (
-      categoryData.isImageDeleted === 'true' ||
-      categoryData.isImageDeleted === true
-    ) {
+    if (categoryData.imageUrl === '') {
+      console.log('Deleting existing image due to empty imageUrl');
       if (category.imageUrl) {
-        await this.deleteCloudinaryImage(category.imageUrl);
+        try {
+          await this.deleteCloudinaryImage(category.imageUrl);
+        } catch (error) {
+          console.warn('Failed to delete image from Cloudinary:', error);
+        }
       }
-      categoryData.imageUrl = null;
+      categoryData.imageUrl = ''; // Ensure consistency
     } else if (image) {
-      // Handle new image upload
+      console.log('Uploading new image');
       if (category.imageUrl) {
-        await this.deleteCloudinaryImage(category.imageUrl);
+        try {
+          await this.deleteCloudinaryImage(category.imageUrl);
+        } catch (error) {
+          console.warn('Failed to delete old image from Cloudinary:', error);
+        }
       }
       const imageUrl = await this.cloudinaryService.uploadImage(image);
       categoryData.imageUrl = imageUrl;
     } else {
-      // No image changes - keep existing image
+      console.log('Preserving existing imageUrl');
       categoryData.imageUrl = category.imageUrl;
-    }
-
-    if (typeof categoryData.isActive === 'string') {
-      categoryData.isActive = categoryData.isActive === 'true' ? true : false;
     }
 
     return this.update(id, categoryData);
