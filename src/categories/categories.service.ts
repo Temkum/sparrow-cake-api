@@ -265,39 +265,38 @@ export class CategoriesService {
   }) {
     const query = this.categoriesRepository.createQueryBuilder('category');
 
-    // Text search using pg_trgm similarity
+    // Text search using ILIKE for case-insensitive search
     if (search) {
-      query
-        .where('category.name % :search', { search })
-        .orWhere('category.description % :search', { search })
-        .addSelect(
-          `similarity(category.name, :search) + similarity(category.description, :search)`,
-          'search_score',
-        )
-        .orderBy('search_score', 'DESC');
+      query.where(
+        'LOWER(category.name) LIKE LOWER(:search) OR LOWER(category.description) LIKE LOWER(:search)',
+        { search: `%${search}%` },
+      );
     }
 
-    // Filter by active status
+    // Filter by active status if provided
     if (isActive !== undefined) {
-      query.andWhere('category.is_active = :isActive', { isActive });
+      query.andWhere('category.isActive = :isActive', { isActive });
     }
 
-    // Sorting
-    if (sortBy) {
-      query.orderBy(`category.${sortBy}`, sortOrder);
-    }
+    // Get total count before pagination
+    const total = await query.getCount();
 
-    // Pagination
-    const [items, total] = await query
+    // Apply sorting
+    const order = {};
+    order[`category.${sortBy}`] = sortOrder;
+    query.orderBy(order);
+
+    // Apply pagination
+    const items = await query
       .skip((page - 1) * limit)
       .take(limit)
-      .getManyAndCount();
+      .getMany();
 
     return {
       data: items,
       total,
-      page,
-      limit,
+      page: Number(page),
+      limit: Number(limit),
       totalPages: Math.ceil(total / limit),
     };
   }
