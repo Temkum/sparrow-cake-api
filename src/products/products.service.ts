@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Product } from './entities/product.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, In, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import { PaginatedProductsResponse } from './dto/product-response.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
@@ -25,7 +25,7 @@ export class ProductsService {
   ): Promise<PaginatedProductsResponse> {
     const {
       page = 1,
-      limit = 10,
+      limit = 20,
       searchTerm,
       sortBy = 'updated_at',
       sortDirection = 'DESC',
@@ -49,11 +49,10 @@ export class ProductsService {
       .leftJoinAndSelect('product.categories', 'categories');
 
     if (searchTerm) {
-      query.where([
-        { name: ILike(`%${searchTerm}%`) },
-        { description: ILike(`%${searchTerm}%`) },
-        { created_at: ILike(`%${searchTerm}`) },
-      ]);
+      query.where(
+        '(product.name ILIKE :searchTerm OR product.description ILIKE :searchTerm)',
+        { searchTerm: `%${searchTerm}%` },
+      );
     }
 
     // Add more filter conditions as needed
