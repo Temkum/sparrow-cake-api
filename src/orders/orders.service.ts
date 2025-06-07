@@ -148,48 +148,169 @@ export class OrdersService {
 
   async findAll(query: PaginateOrderDto): Promise<PaginatedOrdersResponse> {
     try {
-      const page = query.page || 1;
-      const limit = query.limit || 10;
+      console.log('=== FindAll Orders Request ===');
+      console.log('Query parameters:', JSON.stringify(query, null, 2));
+
+      // Validate and sanitize pagination parameters
+      const page = Math.max(1, query.page || 1);
+      const limit = Math.min(100, Math.max(1, query.limit || 20)); // Cap at 100 items per page
       const skip = (page - 1) * limit;
+
+      console.log('Pagination details:', { page, limit, skip });
 
       // Create base query builder
       const queryBuilder = this.orderRepository
         .createQueryBuilder('order')
-        .leftJoinAndSelect('order.customer', 'customer');
+        .leftJoinAndSelect('order.customer', 'customer')
+        .where('order.is_deleted = :isDeleted', { isDeleted: false });
 
-      // Apply search and filters
+      console.log('Base query created with soft delete filter');
+
+      // Apply search and filters using your existing utility
       OrderSearchBuilder.build(queryBuilder, query);
+      console.log('Search filters applied via OrderSearchBuilder');
 
-      // Apply sorting
+      // Apply sorting using your existing utility
       OrderSearchBuilder.addSorting(queryBuilder, query);
+      console.log('Sorting applied via OrderSearchBuilder');
 
-      // Get total count
+      // Log the generated SQL for debugging (be careful in production)
+      if (process.env.NODE_ENV === 'development') {
+        console.log('Generated SQL:', queryBuilder.getSql());
+        console.log('SQL Parameters:', queryBuilder.getParameters());
+      }
+
+      // Get total count before applying pagination
+      console.log('Getting total count...');
       const total = await queryBuilder.getCount();
+      console.log('Total records found:', total);
+
+      // Validate that we have results or return early
+      if (total === 0) {
+        console.log('No orders found matching criteria');
+        return {
+          data: [],
+          meta: {
+            total: 0,
+            page,
+            limit,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          },
+        };
+      }
 
       // Apply pagination
       queryBuilder.skip(skip).take(limit);
+      console.log('Pagination applied - skip:', skip, 'take:', limit);
 
-      // Execute query
+      // Execute query with timing
+      const startTime = Date.now();
       const data = await queryBuilder.getMany();
+      const executionTime = Date.now() - startTime;
+
+      console.log(`Query executed in ${executionTime}ms`);
+      console.log('Records retrieved:', data.length);
+
+      // Log summary of retrieved orders
+      if (data.length > 0) {
+        console.log(
+          'Order IDs retrieved:',
+          data.map((order) => order.id),
+        );
+        console.log(
+          'Order statuses:',
+          data.map((order) => order.status),
+        );
+
+        // Log first order details for inspection
+        const firstOrder = data[0];
+        console.log('First order sample:', {
+          id: firstOrder.id,
+          order_number: firstOrder.order_number,
+          status: firstOrder.status,
+          customer_id: firstOrder.customer_id,
+          customer_name: firstOrder.customer?.name,
+          created_at: firstOrder.created_at,
+          items_count: firstOrder.items?.length || 0,
+          total_amount: this.calculateOrderTotal(firstOrder),
+        });
+      }
 
       // Calculate pagination metadata
       const totalPages = Math.ceil(total / limit);
+      const hasNextPage = page < totalPages;
+      const hasPreviousPage = page > 1;
+
+      const paginationMeta = {
+        total,
+        page,
+        limit,
+        totalPages,
+        hasNextPage,
+        hasPreviousPage,
+      };
+
+      console.log('Pagination metadata:', paginationMeta);
+
+      // Validate data integrity
+      const validOrders = data.filter((order) => {
+        const isValid = order.id && order.order_number && order.status;
+        if (!isValid) {
+          console.warn('Invalid order found:', {
+            id: order.id,
+            order_number: order.order_number,
+          });
+        }
+        return isValid;
+      });
+
+      if (validOrders.length !== data.length) {
+        console.warn(
+          `Filtered out ${data.length - validOrders.length} invalid orders`,
+        );
+      }
+
+      // Log performance metrics
+      console.log('=== Performance Metrics ===');
+      console.log(
+        `Total execution time: ${Date.now() - (startTime - executionTime)}ms`,
+      );
+      console.log(`Query execution time: ${executionTime}ms`);
+      console.log(
+        `Average time per record: ${(executionTime / data.length).toFixed(2)}ms`,
+      );
+
+      console.log('=== FindAll Orders Response ===');
+      console.log('Response summary:', {
+        records_returned: validOrders.length,
+        total_available: total,
+        current_page: page,
+        total_pages: totalPages,
+        has_more: hasNextPage,
+      });
 
       return {
-        data,
-        meta: {
-          total,
-          page,
-          limit,
-          totalPages,
-          hasNextPage: page < totalPages,
-          hasPreviousPage: page > 1,
-        },
+        data: validOrders,
+        meta: paginationMeta,
       };
     } catch (error) {
-      console.error('Error fetching orders:', error);
+      console.error('=== FindAll Orders Error ===');
+      console.error('Error details:', {
+        message: error.message,
+        stack: error.stack,
+        query_params: query,
+      });
+
+      // Log specific error types for better debugging
+      if (error.name === 'QueryFailedError') {
+        console.error('Database query failed:', error.query);
+        console.error('Query parameters:', error.parameters);
+      }
+
       throw new InternalServerErrorException(
-        'Failed to fetch orders: ' + error.message,
+        `Failed to fetch orders: ${error.message}`,
       );
     }
   }
