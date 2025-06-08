@@ -203,15 +203,11 @@ export class OrdersService {
 
       // Apply pagination
       queryBuilder.skip(skip).take(limit);
-      console.log('Pagination applied - skip:', skip, 'take:', limit);
 
       // Execute query with timing
       const startTime = Date.now();
       const data = await queryBuilder.getMany();
       const executionTime = Date.now() - startTime;
-
-      console.log(`Query executed in ${executionTime}ms`);
-      console.log('Records retrieved:', data.length);
 
       // Log summary of retrieved orders
       if (data.length > 0) {
@@ -251,8 +247,6 @@ export class OrdersService {
         hasNextPage,
         hasPreviousPage,
       };
-
-      console.log('Pagination metadata:', paginationMeta);
 
       // Validate data integrity
       const validOrders = data.filter((order) => {
