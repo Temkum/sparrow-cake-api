@@ -2,6 +2,7 @@ import { exec } from 'child_process';
 import { watch } from 'fs';
 import { join } from 'path';
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const entitiesPath = join(__dirname, '../**/*.entity.ts');
 const migrationName = `auto-migration-${Date.now()}`;
 

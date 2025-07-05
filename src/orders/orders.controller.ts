@@ -184,4 +184,15 @@ export class OrdersController {
       endDate: filter.endDate,
     } as any); // Temporary type assertion to fix the type mismatch
   }
+
+  @Delete()
+  @ApiOperation({ summary: 'Soft delete multiple orders' })
+  @ApiResponse({
+    status: 204,
+    description: 'Orders soft deleted successfully',
+  })
+  @HttpCode(204)
+  softDeleteMany(@Body() deleteOrdersDto: DeleteOrdersDto): Promise<void> {
+    return this.ordersService.removeMany(deleteOrdersDto.ids);
+  }
 }

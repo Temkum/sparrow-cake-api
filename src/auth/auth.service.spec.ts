@@ -24,8 +24,11 @@ describe('AuthService', () => {
 });
 describe('AuthService', () => {
   let service: AuthService;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let usersRepository: Repository<User>;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let jwtService: JwtService;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   let rolesService: RolesService;
 
   const mockUsersRepository = {

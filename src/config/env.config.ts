@@ -68,7 +68,7 @@ export const getDatabaseConfig = (configService: ConfigService) => {
       host: configService.get('DB_HOST') || 'localhost',
       port: parseInt(configService.get('DB_PORT') || '5432', 10),
       username: configService.get('DB_USER') || 'postgres',
-      password: configService.get('DB_PASSWORD') || 'postgres@24',
+      password: configService.get('DB_PASSWORD') || 'softech123',
       database: configService.get('DB_NAME') || 'sparrow_cakes',
       ssl: false,
       // Disable synchronize to prevent schema conflicts

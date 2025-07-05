@@ -15,7 +15,7 @@ services:
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_USER=postgres
-      - DB_PASSWORD=postgres@24
+      - DB_PASSWORD=softech123
       - DB_NAME=sparrow_cakes
       - FIREBASE_SERVICE_ACCOUNT=${FIREBASE_SERVICE_ACCOUNT}
 
@@ -26,10 +26,10 @@ services:
       - '5432:5432'
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres@24
+      - POSTGRES_PASSWORD=softech123
       - POSTGRES_DB=sparrow_cakes
     volumes:
       - postgres_data_prod:/var/lib/postgresql/data
 
 volumes:
-  postgres_data_prod: 
+  postgres_data_prod:

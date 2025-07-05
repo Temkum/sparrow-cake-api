@@ -853,10 +853,10 @@ export class OrdersService {
         query.andWhere('order.id IN (:...ids)', { ids: validIds });
       } else {
         // Otherwise, apply other filters if no specific IDs are selected
-        if (filter.searchTerm) {
+        if (filter.searchTerm && filter.searchTerm.trim() !== '') {
           query.andWhere(
             '(order.order_number ILIKE :search OR customer.name ILIKE :search)',
-            { search: `%${filter.searchTerm}%` },
+            { search: `%${filter.searchTerm.trim()}%` },
           );
         }
 

@@ -22,7 +22,10 @@ export class UpdateOrderStatusEnum1746287915001 implements MigrationInterface {
     }
   }
 
-  public async down(queryRunner: QueryRunner): Promise<void> {
+  public async down(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    queryRunner: QueryRunner,
+  ): Promise<void> {
     // Note: PostgreSQL doesn't support removing values from an enum type
     // Therefore, we'll leave this empty as it's safer to not remove the enum value
   }
