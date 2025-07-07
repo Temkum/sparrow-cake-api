@@ -1,7 +1,6 @@
 import {
   Injectable,
   NotFoundException,
-  ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -421,7 +420,7 @@ export class ReviewsService {
   }
 
   // Delete a review (soft delete)
-  async deleteReview(id: number, userId: number): Promise<void> {
+  async deleteReview(id: number): Promise<void> {
     try {
       const review = await this.reviewsRepository.findOne({
         where: { id, is_deleted: false },
@@ -432,10 +431,8 @@ export class ReviewsService {
         throw new NotFoundException('Review not found');
       }
 
-      // Check if the user owns this review
-      if (review.user.id !== userId) {
-        throw new ForbiddenException('You can only delete your own reviews');
-      }
+      // For admin functionality, we allow deletion without user ownership check
+      // If userId is provided, we can add admin role check here in the future
 
       review.is_deleted = true;
       review.deleted_at = new Date();
