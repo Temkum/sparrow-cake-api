@@ -5,19 +5,24 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Product } from './entities/product.entity';
+import { Review } from '../reviews/entities/review.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import { PaginatedProductsResponse } from './dto/product-response.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import { OrdersService } from '../orders/orders.service';
 
 @Injectable()
 export class ProductsService {
   constructor(
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
+    @InjectRepository(Review)
+    private reviewsRepository: Repository<Review>,
     @Inject(forwardRef(() => CloudinaryService))
     private cloudinaryService: CloudinaryService,
+    private ordersService: OrdersService,
   ) {}
 
   async findAllWithPagination(
@@ -67,9 +72,8 @@ export class ProductsService {
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
-
     return {
-      items,
+      items: items,
       totalCount,
       currentPage: page,
       pageSize: limit,
@@ -197,5 +201,27 @@ export class ProductsService {
     const result = await this.productsRepository.delete(ids);
 
     return { deletedCount: result.affected || 0 };
+  }
+
+  /**
+   * Returns the most popular products by sales volume.
+   * @param limit Number of products to return (default 5)
+   */
+  async getPopularProducts(limit: number = 5): Promise<Product[]> {
+    // Get all orders and aggregate top product IDs by sales
+    const stats = await this.ordersService.getStats();
+    const topProductIds = stats.topProducts
+      .slice(0, limit)
+      .map((p) => p.productId);
+    if (!topProductIds.length) return [];
+    // Fetch products by IDs, preserving order
+    const products = await this.productsRepository.find({
+      where: { id: In(topProductIds) },
+      relations: ['categories'],
+    });
+    // Preserve order as in topProductIds
+    return topProductIds
+      .map((id) => products.find((p) => p.id === id))
+      .filter(Boolean) as Product[];
   }
 }

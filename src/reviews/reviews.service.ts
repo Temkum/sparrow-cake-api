@@ -85,7 +85,9 @@ export class ReviewsService {
         customer,
       });
 
-      return await this.reviewsRepository.save(review);
+      const savedReview = await this.reviewsRepository.save(review);
+
+      return savedReview;
     } catch (error) {
       console.error('Error creating review:', error);
       throw error;
@@ -372,7 +374,9 @@ export class ReviewsService {
       review.is_edited = true;
       review.updated_at = new Date();
 
-      return await this.reviewsRepository.save(review);
+      const savedReview = await this.reviewsRepository.save(review);
+
+      return savedReview;
     } catch (error) {
       console.error('Error updating review:', error);
       throw error;

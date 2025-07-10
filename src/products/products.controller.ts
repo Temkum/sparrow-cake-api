@@ -74,6 +74,25 @@ export class ProductsController {
     return this.productsService.getProductStats();
   }
 
+  @Get('popular')
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Number of products to return (default 5)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Most popular products by sales volume',
+    type: [Product],
+  })
+  async getPopularProducts(@Query('limit') limit?: number) {
+    const products = await this.productsService.getPopularProducts(
+      Number(limit) || 5,
+    );
+    return products;
+  }
+
   @Get(':id')
   findOne(@Param('id') id: number): Promise<Product> {
     return this.productsService.findOne(id);
