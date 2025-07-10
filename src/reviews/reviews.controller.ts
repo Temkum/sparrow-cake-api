@@ -275,4 +275,18 @@ export class ReviewsController {
       throw error;
     }
   }
+
+  // Get a product with its reviews
+  @Get('/product/:productId/with-reviews')
+  @ApiOperation({ summary: 'Get a product with its reviews' })
+  @ApiParam({ name: 'productId', type: 'number' })
+  @ApiResponse({ status: 200, description: 'Return product with its reviews' })
+  async getProductWithReviews(@Param('productId') productId: number) {
+    try {
+      return await this.reviewsService.getProductWithReviews(+productId);
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch product with reviews:', error);
+      throw error;
+    }
+  }
 }

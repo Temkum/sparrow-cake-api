@@ -78,7 +78,6 @@ export class OrdersService {
   }
 
   async create(orderData: CreateOrderDto): Promise<Order> {
-    console.log(orderData);
     // Validate customer exists
     const customer = await this.customersService.findOne(orderData.customer_id);
     if (!customer) {
@@ -148,15 +147,10 @@ export class OrdersService {
 
   async findAll(query: PaginateOrderDto): Promise<PaginatedOrdersResponse> {
     try {
-      console.log('=== FindAll Orders Request ===');
-      console.log('Query parameters:', JSON.stringify(query, null, 2));
-
       // Validate and sanitize pagination parameters
       const page = Math.max(1, query.page || 1);
       const limit = Math.min(100, Math.max(1, query.limit || 20)); // Cap at 100 items per page
       const skip = (page - 1) * limit;
-
-      console.log('Pagination details:', { page, limit, skip });
 
       // Create base query builder
       const queryBuilder = this.orderRepository
@@ -849,7 +843,6 @@ export class OrdersService {
           throw new BadRequestException('No valid IDs provided for export');
         }
 
-        console.log('Exporting orders with IDs:', validIds);
         query.andWhere('order.id IN (:...ids)', { ids: validIds });
       } else {
         // Otherwise, apply other filters if no specific IDs are selected

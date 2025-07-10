@@ -124,19 +124,12 @@ export class CategoriesService {
     categoryData: UpdateCategoryDto,
     image?: Express.Multer.File,
   ): Promise<Category> {
-    console.log('Service updating category:', {
-      id,
-      categoryData: categoryData,
-      hasImage: !!image,
-    });
-
     const category = await this.categoriesRepository.findOneBy({ id });
     if (!category) {
       throw new NotFoundException(`Category with ID ${id} not found`);
     }
 
     if (categoryData.imageUrl === '') {
-      console.log('Deleting existing image due to empty imageUrl');
       if (category.imageUrl) {
         try {
           await this.deleteCloudinaryImage(category.imageUrl);
@@ -146,7 +139,6 @@ export class CategoriesService {
       }
       categoryData.imageUrl = ''; // Ensure consistency
     } else if (image) {
-      console.log('Uploading new image');
       if (category.imageUrl) {
         try {
           await this.deleteCloudinaryImage(category.imageUrl);
@@ -157,7 +149,6 @@ export class CategoriesService {
       const imageUrl = await this.cloudinaryService.uploadImage(image);
       categoryData.imageUrl = imageUrl;
     } else {
-      console.log('Preserving existing imageUrl');
       categoryData.imageUrl = category.imageUrl;
     }
 

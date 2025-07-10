@@ -51,7 +51,8 @@ export class ProductsService {
 
     const query = this.productsRepository
       .createQueryBuilder('product')
-      .leftJoinAndSelect('product.categories', 'categories');
+      .leftJoinAndSelect('product.categories', 'categories')
+      .leftJoinAndSelect('product.reviews', 'reviews');
 
     if (searchTerm) {
       query.where(
@@ -110,6 +111,7 @@ export class ProductsService {
     const product = await this.productsRepository
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.categories', 'categories')
+      .leftJoinAndSelect('product.reviews', 'reviews')
       .where('product.id = :id', { id })
       .getOne();
 
@@ -217,7 +219,7 @@ export class ProductsService {
     // Fetch products by IDs, preserving order
     const products = await this.productsRepository.find({
       where: { id: In(topProductIds) },
-      relations: ['categories'],
+      relations: ['categories', 'reviews'],
     });
     // Preserve order as in topProductIds
     return topProductIds
