@@ -226,4 +226,12 @@ export class ProductsService {
       .map((id) => products.find((p) => p.id === id))
       .filter(Boolean) as Product[];
   }
+
+  async getProductWithReviews(productId: number): Promise<Product> {
+    const product = await this.productsRepository.findOne({
+      where: { id: productId },
+      relations: ['reviews'],
+    });
+    return product;
+  }
 }
