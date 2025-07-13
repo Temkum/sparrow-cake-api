@@ -285,10 +285,18 @@ export class ProductsController {
   @ApiQuery({ name: 'productId', required: true, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getSimilarProducts(
-    @Query('productId') productId: number,
-    @Query('limit') limit?: number,
+    @Query('productId') productId: string,
+    @Query('limit') limit?: string,
   ): Promise<Product[]> {
-    return this.productsService.getSimilarProducts(productId, limit);
+    const parsedId = Number(productId);
+    if (isNaN(parsedId) || parsedId <= 0) {
+      throw new BadRequestException('Invalid productId');
+    }
+    const parsedLimit = limit ? Number(limit) : 6;
+    if (isNaN(parsedLimit) || parsedLimit <= 0) {
+      throw new BadRequestException('Invalid limit');
+    }
+    return this.productsService.getSimilarProducts(parsedId, parsedLimit);
   }
 
   @Get('product-reviews')
@@ -310,5 +318,30 @@ export class ProductsController {
     @Param('productId') productId: number,
   ): Promise<Product> {
     return this.productsService.getProductWithReviews(productId);
+  }
+
+  @Get('categories/:categoryId')
+  @ApiQuery({ name: 'categoryId', required: true, type: Number })
+  async getProductsByCategory(
+    @Param('categoryId') categoryId: number,
+  ): Promise<Product[]> {
+    return this.productsService.getProductsByCategory(categoryId);
+  }
+
+  @Get('similar-by-category/:categoryId')
+  @ApiQuery({ name: 'categoryId', required: true, type: Number })
+  async getSimilarProductsByCategory(
+    @Param('categoryId') categoryId: number,
+    @Query('limit') limit?: string,
+  ): Promise<Product[]> {
+    const parsedLimit = limit ? Number(limit) : 6;
+    if (isNaN(parsedLimit) || parsedLimit <= 0) {
+      throw new BadRequestException('Invalid limit');
+    }
+    const products = await this.productsService.getSimilarProductsByCategory(
+      categoryId,
+      parsedLimit,
+    );
+    return products;
   }
 }

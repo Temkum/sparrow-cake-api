@@ -7,7 +7,7 @@ import {
 import { Product } from './entities/product.entity';
 import { Review } from '../reviews/entities/review.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import { PaginatedProductsResponse } from './dto/product-response.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
@@ -243,7 +243,7 @@ export class ProductsService {
 
   async getSimilarProducts(
     productId: number,
-    limit: number = 5,
+    limit: number = 6,
   ): Promise<Product[]> {
     const product = await this.productsRepository.findOne({
       where: { id: productId },
@@ -252,13 +252,18 @@ export class ProductsService {
     if (!product) {
       throw new NotFoundException(`Product with ID ${productId} not found`);
     }
-
+    if (!product.categories || product.categories.length === 0) {
+      return [];
+    }
     const similarProducts = await this.productsRepository.find({
-      where: { categories: In(product.categories.map((c) => c.id)) },
+      where: {
+        categories: In(product.categories.map((c) => c.id)),
+        id: Not(productId),
+      },
       relations: ['categories', 'reviews'],
+      take: limit,
     });
-
-    return similarProducts.slice(0, limit);
+    return similarProducts.filter((p) => p.id !== productId);
   }
 
   async getProductReviews(productId: number): Promise<Review[]> {
@@ -268,5 +273,23 @@ export class ProductsService {
     });
     // Only return reviews where display is true
     return (product?.reviews || []).filter((review) => review.display === true);
+  }
+
+  async getProductsByCategory(categoryId: number): Promise<Product[]> {
+    return this.productsRepository.find({
+      where: { categories: { id: categoryId } },
+      relations: ['categories', 'reviews'],
+    });
+  }
+
+  async getSimilarProductsByCategory(
+    categoryId: number,
+    limit: number = 6,
+  ): Promise<Product[]> {
+    return this.productsRepository.find({
+      where: { categories: { id: categoryId } },
+      relations: ['categories', 'reviews'],
+      take: limit,
+    });
   }
 }
