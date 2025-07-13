@@ -27,6 +27,7 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import { ApiBody, ApiOperation, ApiQuery, ApiResponse } from '@nestjs/swagger';
+import { Review } from 'src/reviews/entities/review.entity';
 
 @Controller('products')
 export class ProductsController {
@@ -278,5 +279,36 @@ export class ProductsController {
       throw new BadRequestException('Invalid product IDs provided');
     }
     return this.productsService.bulkDelete(body.ids);
+  }
+
+  @Get('similar')
+  @ApiQuery({ name: 'productId', required: true, type: Number })
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async getSimilarProducts(
+    @Query('productId') productId: number,
+    @Query('limit') limit?: number,
+  ): Promise<Product[]> {
+    return this.productsService.getSimilarProducts(productId, limit);
+  }
+
+  @Get('product-reviews')
+  @ApiQuery({ name: 'productId', required: true, type: Number })
+  async getProductReviews(
+    @Query('productId') productId: number,
+  ): Promise<Review[]> {
+    return this.productsService.getProductReviews(productId);
+  }
+
+  @Get('details/:productId')
+  @ApiQuery({ name: 'productId', required: true, type: Number })
+  @ApiResponse({
+    status: 200,
+    description: 'Product with reviews',
+    type: Product,
+  })
+  async getProductWithReviews(
+    @Param('productId') productId: number,
+  ): Promise<Product> {
+    return this.productsService.getProductWithReviews(productId);
   }
 }

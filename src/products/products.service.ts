@@ -227,11 +227,46 @@ export class ProductsService {
       .filter(Boolean) as Product[];
   }
 
-  async getProductWithReviews(productId: number): Promise<Product> {
+  async getProductWithReviews(productId: number) {
+    // Fetch product with its reviews, including user and customer for each review
+    const product = await this.productsRepository.findOne({
+      where: { id: productId },
+      relations: ['reviews', 'reviews.user', 'reviews.customer'],
+    });
+    if (!product) {
+      throw new NotFoundException('Product not found');
+    }
+    // Optionally filter out deleted reviews
+    product.reviews = product.reviews?.filter((r) => !r.is_deleted) || [];
+    return product;
+  }
+
+  async getSimilarProducts(
+    productId: number,
+    limit: number = 5,
+  ): Promise<Product[]> {
+    const product = await this.productsRepository.findOne({
+      where: { id: productId },
+      relations: ['categories'],
+    });
+    if (!product) {
+      throw new NotFoundException(`Product with ID ${productId} not found`);
+    }
+
+    const similarProducts = await this.productsRepository.find({
+      where: { categories: In(product.categories.map((c) => c.id)) },
+      relations: ['categories', 'reviews'],
+    });
+
+    return similarProducts.slice(0, limit);
+  }
+
+  async getProductReviews(productId: number): Promise<Review[]> {
     const product = await this.productsRepository.findOne({
       where: { id: productId },
       relations: ['reviews'],
     });
-    return product;
+    // Only return reviews where display is true
+    return (product?.reviews || []).filter((review) => review.display === true);
   }
 }

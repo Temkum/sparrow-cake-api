@@ -277,7 +277,7 @@ export class ReviewsController {
   }
 
   // Get a product with its reviews
-  @Get('/product/:productId/with-reviews')
+  @Get('/product/:productId')
   @ApiOperation({ summary: 'Get a product with its reviews' })
   @ApiParam({ name: 'productId', type: 'number' })
   @ApiResponse({ status: 200, description: 'Return product with its reviews' })

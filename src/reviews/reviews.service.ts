@@ -445,6 +445,7 @@ export class ReviewsService {
       if (review.customer?.id) {
         const customer = await this.customersRepository.findOne({
           where: { id: review.customer.id },
+          relations: ['product', 'user', 'customer'],
         });
 
         if (customer) {
