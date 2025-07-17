@@ -2,9 +2,12 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Logger,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { MoreThanOrEqual, Repository } from 'typeorm';
 import { Review } from './entities/review.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
@@ -574,5 +577,24 @@ export class ReviewsService {
     // Optionally filter out deleted reviews
     product.reviews = product.reviews?.filter((r) => !r.is_deleted) || [];
     return product;
+  }
+
+  // get all reviews for the website UI
+  async getReviewsForUI(limit: number = 30): Promise<Review[]> {
+    try {
+      const [reviews] = await this.reviewsRepository.findAndCount({
+        where: { is_deleted: false, display: true, rating: MoreThanOrEqual(4) },
+        relations: ['user', 'customer', 'product'],
+        order: { created_at: 'DESC' },
+        take: limit,
+      });
+      return reviews;
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch website reviews:', error);
+      throw new HttpException(
+        'Failed to fetch reviews for UI',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
   }
 }

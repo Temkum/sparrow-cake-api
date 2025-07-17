@@ -11,6 +11,8 @@ import {
   Logger,
   Request,
   Patch,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 import { ProductsService } from '../products/products.service';
@@ -34,6 +36,29 @@ export class ReviewsController {
     private readonly reviewsService: ReviewsService,
     private readonly productsService: ProductsService,
   ) {}
+
+  // get reviews for the website ui
+  @Get('/animated-reviews')
+  @ApiOperation({ summary: 'Get all active reviews for the website' })
+  @ApiResponse({
+    status: 200,
+    description: 'Return all active reviews for the website',
+  })
+  async getWebsiteReviews(@Query('limit') limit: number) {
+    try {
+      const parsedLimit = limit ? Number(limit) : 30;
+      if (isNaN(parsedLimit) || parsedLimit <= 0) {
+        throw new HttpException(
+          'Invalid limit parameter',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      return this.reviewsService.getReviewsForUI(parsedLimit);
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch website reviews:', error);
+      throw error;
+    }
+  }
 
   // Create a review for a specific product
   @UseGuards(AuthGuard('jwt'))
