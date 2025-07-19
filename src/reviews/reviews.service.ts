@@ -7,7 +7,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThanOrEqual, Repository } from 'typeorm';
+import { MoreThanOrEqual, Repository, In } from 'typeorm';
 import { Review } from './entities/review.entity';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
@@ -16,6 +16,7 @@ import { Customer } from '../customers/entities/customer.entity';
 import { User } from '../users/entities/user.entity';
 import { PaginationDto } from './dto/pagination.dto';
 import { PaginatedResponse } from './interfaces/paginated-response.interface';
+import { Category } from '../categories/entities/category.entity';
 
 @Injectable()
 export class ReviewsService {
@@ -31,6 +32,9 @@ export class ReviewsService {
 
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+
+    @InjectRepository(Category)
+    private readonly categoriesRepository: Repository<Category>,
   ) {}
 
   private async updateProductReviews(): Promise<void> {
@@ -593,6 +597,55 @@ export class ReviewsService {
       Logger.error('[ERROR] Failed to fetch website reviews:', error);
       throw new HttpException(
         'Failed to fetch reviews for UI',
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  // get product reviews by category for the website UI
+  async getProductReviewsByCategory(
+    categoryId: number,
+    limit: number = 10,
+  ): Promise<Review[]> {
+    try {
+      // Check if category exists
+      const category = await this.categoriesRepository.findOne({
+        where: { id: categoryId },
+      });
+      if (!category) {
+        throw new NotFoundException('Category not found');
+      }
+
+      // Find all products in this category
+      const products = await this.productsRepository.find({
+        where: { categories: { id: categoryId } },
+        relations: ['categories'],
+      });
+      if (!products.length) {
+        return [];
+      }
+      const productIds = products.map((p) => p.id);
+
+      // Find all reviews for these products
+      const [reviews] = await this.reviewsRepository.findAndCount({
+        where: {
+          is_deleted: false,
+          display: true,
+          rating: MoreThanOrEqual(4),
+          product: { id: In(productIds) },
+        },
+        relations: ['user', 'customer', 'product'],
+        order: { created_at: 'DESC' },
+        take: limit,
+      });
+      return reviews;
+    } catch (error) {
+      Logger.error(
+        `[ERROR] Failed to fetch reviews for category ${categoryId}:`,
+        error,
+      );
+      throw new HttpException(
+        'Failed to fetch reviews for category',
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }

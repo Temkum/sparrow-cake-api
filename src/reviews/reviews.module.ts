@@ -8,10 +8,11 @@ import { Product } from '../products/entities/product.entity';
 import { Customer } from '../customers/entities/customer.entity';
 import { ProductsModule } from '../products/products.module';
 import { CustomersModule } from '../customers/customers.module';
+import { Category } from '../categories/entities/category.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Review, User, Product, Customer]),
+    TypeOrmModule.forFeature([Review, User, Product, Customer, Category]),
     ProductsModule,
     CustomersModule,
   ],

@@ -30,10 +30,14 @@ export class CategoriesService {
   }
 
   // Alternative method to find all categories
-  getAllCategories(): Promise<Category[]> {
-    const categories = this.categoriesRepository.find();
-
-    return categories;
+  async getAllCategories(): Promise<(Category & { productCount: number })[]> {
+    const categories = await this.categoriesRepository.find({
+      relations: ['products'],
+    });
+    return categories.map((category) => ({
+      ...category,
+      productCount: category.products ? category.products.length : 0,
+    }));
   }
 
   async findAllPaginated({

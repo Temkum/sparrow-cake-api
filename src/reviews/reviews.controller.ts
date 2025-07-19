@@ -314,4 +314,24 @@ export class ReviewsController {
       throw error;
     }
   }
+
+  // get reviews by category
+  @Get('/category/:categoryId')
+  @ApiOperation({ summary: 'Get reviews by category' })
+  @ApiParam({ name: 'categoryId', type: 'number' })
+  @ApiResponse({
+    status: 200,
+    description: 'Return all reviews for the category',
+  })
+  async getReviewsByCategory(@Param('categoryId') categoryId: number) {
+    try {
+      const reviews =
+        await this.reviewsService.getProductReviewsByCategory(+categoryId);
+      Logger.log('Reviews fetched successfully for category:', categoryId);
+      return reviews;
+    } catch (error) {
+      Logger.error('[ERROR] Failed to fetch reviews by category:', error);
+      throw error;
+    }
+  }
 }
