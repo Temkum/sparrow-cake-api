@@ -33,6 +33,12 @@ export class CategoriesController {
     return this.categoriesService.getAllCategories();
   }
 
+  @Get('ui')
+  @ApiOkResponse({ description: 'List of categories for UI' })
+  async getAllCategoriesForUI(): Promise<Category[]> {
+    return this.categoriesService.getAllCategories();
+  }
+
   @Get()
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
