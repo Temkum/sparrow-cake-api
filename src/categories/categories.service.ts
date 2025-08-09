@@ -30,9 +30,10 @@ export class CategoriesService {
   }
 
   // Alternative method to find all categories
-  getAllCategories(): Promise<Category[]> {
-    const categories = this.categoriesRepository.find();
-
+  async getAllCategories(): Promise<Category[]> {
+    const categories = await this.categoriesRepository.find({
+      relations: ['products'],
+    });
     return categories;
   }
 
