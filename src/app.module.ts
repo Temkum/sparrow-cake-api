@@ -27,6 +27,7 @@ import { OrdersModule } from './orders/orders.module';
 import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 import { getEnvConfig, getDatabaseConfig } from './config/env.config';
 import { ExportModule } from './export/export.module';
+import { OffersModule } from './offers/offers.module';
 
 @Module({
   imports: [
@@ -78,6 +79,7 @@ import { ExportModule } from './export/export.module';
     CustomersModule,
     OrdersModule,
     ExportModule,
+    OffersModule,
   ],
   controllers: [AppController, AdminController, EmailController],
   providers: [

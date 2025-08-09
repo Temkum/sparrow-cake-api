@@ -4,59 +4,58 @@ import dataSource from '../config/data-source';
 
 const AppDataSource = dataSource;
 
-console.log('Running single migration script...', AppDataSource.options);
-
-async function runSingleMigration(migrationName: string) {
+async function runSingleMigration(
+  migrationName: string,
+  direction: 'up' | 'down' = 'up',
+) {
   try {
-    console.log('Initializing AppDataSource...');
+    console.log(`Running migration "${migrationName}" (${direction})...`);
     await AppDataSource.initialize();
-    console.log('AppDataSource initialized successfully.');
-
     const queryRunner = AppDataSource.createQueryRunner();
-    console.log('QueryRunner created.');
 
-    const migrationsPath = path.join(__dirname, '../database/migrations');
+    const migrationsPath = path.resolve(__dirname, '../database/migrations');
     const files = fs.readdirSync(migrationsPath);
-
     const migrationFile = files.find((file) =>
-      file.includes(migrationName.replace(/\.ts$/, '').replace(/\.js$/, '')),
+      file.includes(migrationName.replace(/\.ts$|\.js$/, '')),
     );
 
-    if (!migrationFile) {
-      throw new Error(
-        `Migration "${migrationName}" not found in migrations directory.`,
-      );
-    }
+    if (!migrationFile)
+      throw new Error(`Migration "${migrationName}" not found.`);
 
-    const migrationModulePath = path.join(migrationsPath, migrationFile);
+    const migrationModulePath = path.resolve(migrationsPath, migrationFile);
     const migrationModule = await import(migrationModulePath);
 
     const MigrationClass =
-      migrationModule[migrationName] || migrationModule.default;
-    if (!MigrationClass) {
-      throw new Error(
-        `Migration class "${migrationName}" not exported from file "${migrationFile}".`,
+      migrationModule[migrationName] ||
+      Object.values(migrationModule).find((exp: any) =>
+        exp?.name?.includes(migrationName),
       );
-    }
+
+    if (!MigrationClass)
+      throw new Error(
+        `Migration class "${migrationName}" not found in "${migrationFile}".`,
+      );
 
     const migrationInstance = new MigrationClass();
-    await migrationInstance.up(queryRunner);
+    await migrationInstance[direction](queryRunner);
 
-    console.log(`✅ Migration "${migrationName}" ran successfully.`);
+    console.log(`✅ Migration "${migrationName}" ${direction} completed.`);
+    await queryRunner.release();
   } catch (err) {
-    console.error('Error during script execution:', err);
+    console.error('❌ Error during migration:', err);
   } finally {
     await AppDataSource.destroy();
   }
 }
 
-// Read migration name from CLI argument
 const migrationArg = process.argv[2];
-if (!migrationArg) {
-  console.error(
-    '❌ Please provide a migration class name, e.g. "CreateCustomersTable1745491863352"',
+const directionArg = (process.argv[3] as 'up' | 'down') || 'up';
+
+if (!migrationArg || migrationArg === '--help') {
+  console.log(
+    'Usage: ts-node scripts/run-single-migration.ts <MigrationClassName> [up|down]',
   );
-  process.exit(1);
+  process.exit(0);
 }
 
-runSingleMigration(migrationArg);
+runSingleMigration(migrationArg, directionArg);
