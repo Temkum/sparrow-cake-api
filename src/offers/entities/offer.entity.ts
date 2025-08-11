@@ -1,27 +1,58 @@
 import {
-  IsEnum,
-  IsNumber,
-  IsDateString,
-  IsBoolean,
-  IsInt,
-} from 'class-validator';
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  JoinColumn,
+} from 'typeorm';
+import { Product } from '../../products/entities/product.entity';
 
-export class CreateOfferDto {
-  @IsInt()
+export enum DiscountType {
+  PERCENTAGE = 'percentage',
+  FIXED = 'fixed',
+}
+
+@Entity('offers')
+export class Offer {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  name: string;
+
+  @Column()
   product_id: number;
 
-  @IsEnum(['percentage', 'fixed'])
-  discount_type: 'percentage' | 'fixed';
+  @ManyToOne(() => Product, (product) => product.offers)
+  @JoinColumn({ name: 'product_id' })
+  product: Product;
 
-  @IsNumber()
+  @Column({
+    type: 'enum',
+    enum: DiscountType,
+    default: DiscountType.PERCENTAGE,
+  })
+  discount_type: DiscountType;
+
+  @Column('decimal', { precision: 10, scale: 2 })
   discount_value: number;
 
-  @IsDateString()
-  start_time: string | Date | boolean;
+  @Column('timestamp')
+  start_time: Date;
 
-  @IsDateString()
-  end_time: string | Date | boolean;
+  @Column('timestamp')
+  end_time: Date;
 
-  @IsBoolean()
+  @Column({ default: true })
   is_active: boolean;
+
+  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
+  created_at: Date;
+
+  @Column({
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+    onUpdate: 'CURRENT_TIMESTAMP',
+  })
+  updated_at: Date;
 }

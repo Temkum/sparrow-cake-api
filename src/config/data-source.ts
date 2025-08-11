@@ -30,7 +30,7 @@ export const dataSourceOptions: DataSourceOptions = {
       }),
   entities: [join(__dirname, '../**/*.entity{.ts,.js}')],
   migrations: [join(__dirname, '../database/migrations/*{.ts,.js}')],
-  synchronize: process.env.NODE_ENV === 'development',
+  synchronize: false, // Always false to prevent automatic schema changes
   logging: process.env.NODE_ENV === 'development',
 };
 

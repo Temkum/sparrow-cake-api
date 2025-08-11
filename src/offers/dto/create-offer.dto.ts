@@ -4,9 +4,13 @@ import {
   IsDateString,
   IsBoolean,
   IsInt,
+  IsString,
 } from 'class-validator';
 
 export class CreateOfferDto {
+  @IsString()
+  name: string;
+
   @IsEnum(['percentage', 'fixed'])
   discount_type: 'percentage' | 'fixed';
 

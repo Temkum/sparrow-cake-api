@@ -11,6 +11,7 @@ import {
 } from 'typeorm';
 import { Review } from '../../reviews/entities/review.entity';
 import { Category } from '../../categories/entities/category.entity';
+import { Offer } from '../../offers/entities/offer.entity';
 @Entity('products')
 export class Product {
   @PrimaryGeneratedColumn()
@@ -72,6 +73,9 @@ export class Product {
 
   @OneToMany(() => Review, (review) => review.product)
   reviews: Review[];
+
+  @OneToMany(() => Offer, (offer) => offer.product)
+  offers: Offer[];
 
   // Add hooks for timestamps
   @BeforeInsert()
