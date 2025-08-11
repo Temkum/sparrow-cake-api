@@ -103,8 +103,11 @@ export class ProductsService {
     };
   }
 
-  findAll(): Promise<Product[]> {
-    return this.productsRepository.find({ relations: ['categories'] });
+  async findAll(): Promise<Product[]> {
+    return this.productsRepository.find({
+      relations: ['categories'],
+      where: { is_active: true },
+    });
   }
 
   async findOne(id: number): Promise<Product> {

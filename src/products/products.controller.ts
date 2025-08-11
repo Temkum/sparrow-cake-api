@@ -59,6 +59,16 @@ export class ProductsController {
     return this.productsService.findAllWithPagination(parsedFilter);
   }
 
+  @ApiResponse({
+    status: 200,
+    description: 'List of all products',
+    type: [Product],
+  })
+  @Get('all')
+  async getAll() {
+    return this.productsService.findAll();
+  }
+
   @Get('stats')
   @ApiResponse({
     status: 200,
