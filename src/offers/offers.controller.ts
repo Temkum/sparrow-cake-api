@@ -52,6 +52,14 @@ export class OffersController {
     });
   }
 
+  @Get('active')
+  @ApiOperation({ summary: 'Get all active offers' })
+  @ApiResponse({ status: HttpStatus.OK, description: 'List of active offers' })
+  @HttpCode(HttpStatus.OK)
+  async findAllActive() {
+    return this.offersService.findAllActive();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get offer by ID' })
   @ApiResponse({ status: HttpStatus.OK, description: 'Offer found' })
