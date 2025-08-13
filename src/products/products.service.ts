@@ -7,7 +7,7 @@ import {
 import { Product } from './entities/product.entity';
 import { Review } from '../reviews/entities/review.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ProductFilterDto } from './dto/product-filter.dto';
 import { PaginatedProductsResponse } from './dto/product-response.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
@@ -68,6 +68,14 @@ export class ProductsService {
       });
     }
 
+    // Add availability range conditions to only show products within active date range
+    query.andWhere(
+      '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
+    );
+    query.andWhere(
+      '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
+    );
+
     const [items, totalCount] = await query
       .orderBy(sortColumn, validatedSortDirection)
       .skip((page - 1) * limit)
@@ -104,10 +112,17 @@ export class ProductsService {
   }
 
   async findAll(): Promise<Product[]> {
-    return this.productsRepository.find({
-      relations: ['categories'],
-      where: { is_active: true },
-    });
+    return this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .where('product.is_active = :isActive', { isActive: true })
+      .andWhere(
+        '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
+      )
+      .andWhere(
+        '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
+      )
+      .getMany();
   }
 
   async findOne(id: number): Promise<Product> {
@@ -258,15 +273,23 @@ export class ProductsService {
     if (!product.categories || product.categories.length === 0) {
       return [];
     }
-    const similarProducts = await this.productsRepository.find({
-      where: {
-        categories: In(product.categories.map((c) => c.id)),
-        id: Not(productId),
-      },
-      relations: ['categories', 'reviews'],
-      take: limit,
-    });
-    return similarProducts.filter((p) => p.id !== productId);
+    const similarProducts = await this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .leftJoinAndSelect('product.reviews', 'reviews')
+      .where('product.categories IN (:...categoryIds)', {
+        categoryIds: product.categories.map((c) => c.id),
+      })
+      .andWhere('product.id != :productId', { productId })
+      .andWhere(
+        '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
+      )
+      .andWhere(
+        '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
+      )
+      .take(limit)
+      .getMany();
+    return similarProducts;
   }
 
   async getProductReviews(productId: number): Promise<Review[]> {
@@ -279,20 +302,36 @@ export class ProductsService {
   }
 
   async getProductsByCategory(categoryId: number): Promise<Product[]> {
-    return this.productsRepository.find({
-      where: { categories: { id: categoryId } },
-      relations: ['categories', 'reviews'],
-    });
+    return this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .leftJoinAndSelect('product.reviews', 'reviews')
+      .where('categories.id = :categoryId', { categoryId })
+      .andWhere(
+        '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
+      )
+      .andWhere(
+        '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
+      )
+      .getMany();
   }
 
   async getSimilarProductsByCategory(
     categoryId: number,
     limit: number = 6,
   ): Promise<Product[]> {
-    return this.productsRepository.find({
-      where: { categories: { id: categoryId } },
-      relations: ['categories', 'reviews'],
-      take: limit,
-    });
+    return this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .leftJoinAndSelect('product.reviews', 'reviews')
+      .where('categories.id = :categoryId', { categoryId })
+      .andWhere(
+        '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
+      )
+      .andWhere(
+        '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
+      )
+      .take(limit)
+      .getMany();
   }
 }

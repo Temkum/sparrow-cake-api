@@ -58,8 +58,12 @@ export class Product {
   updated_at: Date;
 
   @Index()
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  availability: Date;
+  @Column({ type: 'timestamp', nullable: true })
+  available_from: Date | null;
+
+  @Index()
+  @Column({ type: 'timestamp', nullable: true })
+  available_to: Date | null;
 
   @ManyToMany(() => Category, (category) => category.products, {
     cascade: true,

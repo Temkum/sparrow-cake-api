@@ -124,7 +124,8 @@ export class ProductsController {
       description: normalize(rawData.description),
       quantity: Number(normalize(rawData.quantity)),
       is_active: normalize(rawData.isActive) === 'true' ? true : false,
-      availability: new Date(normalize(rawData.availability)),
+      available_from: new Date(normalize(rawData.availableFrom)),
+      available_to: new Date(normalize(rawData.availableTo)),
       categories: JSON.parse(normalize(rawData.categories)).map((id: any) =>
         Number(id),
       ),
@@ -155,7 +156,8 @@ export class ProductsController {
         ...productData,
         categories,
         image_urls: imageUrls,
-        availability: productData.availability || new Date(),
+        available_from: productData.available_from || new Date(),
+        available_to: productData.available_to || null,
         is_active: productData.is_active,
         cost_per_unit: productData.cost_per_unit,
       });
@@ -226,8 +228,11 @@ export class ProductsController {
           rawData.isActive !== undefined
             ? rawData.isActive === 'true'
             : undefined,
-        availability: rawData.availability
-          ? new Date(rawData.availability)
+        available_from: rawData.availableFrom
+          ? new Date(rawData.availableFrom)
+          : undefined,
+        available_to: rawData.availableTo
+          ? new Date(rawData.availableTo)
           : undefined,
         categories: categories.length > 0 ? categories : undefined,
         image_urls: [...existingImages, ...uploadedImageUrls], // Only use explicitly provided existing images plus new uploads

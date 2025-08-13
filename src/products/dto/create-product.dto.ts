@@ -30,7 +30,11 @@ export class CreateProductDto {
 
   @IsDate()
   @Type(() => Date)
-  availability: Date;
+  available_from: Date;
+
+  @IsDate()
+  @Type(() => Date)
+  available_to: Date | null;
 
   @IsArray()
   @IsNumber({}, { each: true })
