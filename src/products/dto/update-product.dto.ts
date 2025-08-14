@@ -1,12 +1,13 @@
 import { PartialType } from '@nestjs/mapped-types';
 import { CreateProductDto } from './create-product.dto';
-
+import { Type } from 'class-transformer';
 import {
   IsString,
   IsBoolean,
   IsNumber,
   IsArray,
-  IsDateString,
+  IsDate,
+  IsOptional,
 } from 'class-validator';
 
 export class UpdateProductDto extends PartialType(CreateProductDto) {
@@ -19,11 +20,15 @@ export class UpdateProductDto extends PartialType(CreateProductDto) {
   @IsBoolean()
   is_active: boolean;
 
-  @IsDateString()
-  available_from: Date | null;
+  @IsDate()
+  @Type(() => Date)
+  @IsOptional()
+  available_from?: Date;
 
-  @IsDateString()
-  available_to: Date | null;
+  @IsDate()
+  @Type(() => Date)
+  @IsOptional()
+  available_to?: Date | null;
 
   @IsArray()
   @IsNumber({}, { each: true })

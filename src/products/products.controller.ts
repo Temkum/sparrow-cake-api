@@ -353,7 +353,7 @@ export class ProductsController {
     return this.productsService.bulkDelete(body.ids);
   }
 
-  @Get('similar')
+  /*  @Get('similar')
   @ApiQuery({ name: 'productId', required: true, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
   async getSimilarProducts(
@@ -380,7 +380,7 @@ export class ProductsController {
 
     console.log('Calling service with:', { parsedId, parsedLimit });
     return this.productsService.getSimilarProducts(parsedId, parsedLimit);
-  }
+  } */
 
   @Get('product-reviews')
   @ApiQuery({ name: 'productId', required: true, type: Number })

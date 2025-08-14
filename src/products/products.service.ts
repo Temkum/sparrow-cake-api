@@ -18,8 +18,6 @@ export class ProductsService {
   constructor(
     @InjectRepository(Product)
     private productsRepository: Repository<Product>,
-    @InjectRepository(Review)
-    private reviewsRepository: Repository<Review>,
     @Inject(forwardRef(() => CloudinaryService))
     private cloudinaryService: CloudinaryService,
     private ordersService: OrdersService,
@@ -87,17 +85,6 @@ export class ProductsService {
       .take(limit)
       .getManyAndCount();
 
-    console.log('findAllWithPagination query result:', {
-      itemsCount: items.length,
-      totalCount,
-      isActiveFilter: isActive,
-      appliedFilters: {
-        searchTerm,
-        sortBy,
-        sortDirection: validatedSortDirection,
-      },
-    });
-
     return {
       items: items,
       totalCount,
@@ -143,27 +130,12 @@ export class ProductsService {
   }
 
   async findAllForAdmin(): Promise<Product[]> {
-    console.log(
-      'findAllForAdmin called - returning all products without filters',
-    );
     const products = await this.productsRepository
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.categories', 'categories')
       .leftJoinAndSelect('product.reviews', 'reviews')
       .orderBy('product.updated_at', 'DESC')
       .getMany();
-
-    console.log('findAllForAdmin result:', {
-      totalProducts: products.length,
-      products: products.map((p) => ({
-        id: p.id,
-        name: p.name,
-        is_active: p.is_active,
-        categories: p.categories?.length || 0,
-        image_urls: p.image_urls?.length || 0,
-        updated_at: p.updated_at,
-      })),
-    });
 
     return products;
   }
@@ -184,14 +156,6 @@ export class ProductsService {
   }
 
   async create(productData: Partial<Product>): Promise<Product> {
-    console.log('ProductsService.create called with:', {
-      name: productData.name,
-      slug: productData.slug,
-      is_active: productData.is_active,
-      categories: productData.categories?.length || 0,
-      image_urls: productData.image_urls?.length || 0,
-    });
-
     // Ensure image_urls is always an array
     if (!productData.image_urls) {
       productData.image_urls = [];
@@ -209,18 +173,19 @@ export class ProductsService {
       relations: ['categories', 'reviews'],
     });
 
-    console.log('Complete product fetched:', {
-      id: completeProduct?.id,
-      name: completeProduct?.name,
-      is_active: completeProduct?.is_active,
-      categories: completeProduct?.categories?.length || 0,
-      image_urls: completeProduct?.image_urls?.length || 0,
-    });
-
     return completeProduct;
   }
 
   async update(id: number, updateData: Partial<Product>): Promise<Product> {
+    console.log('ProductsService.update called with:', {
+      name: updateData.name,
+      slug: updateData.slug,
+      is_active: updateData.is_active,
+      available_from: updateData.available_from,
+      available_to: updateData.available_to,
+      categories: updateData.categories?.length || 0,
+      image_urls: updateData.image_urls?.length || 0,
+    });
     const product = await this.productsRepository
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.categories', 'categories')
@@ -335,7 +300,7 @@ export class ProductsService {
     return product;
   }
 
-  async getSimilarProducts(
+  /* async getSimilarProducts(
     productId: number,
     limit: number = 6,
   ): Promise<Product[]> {
@@ -400,7 +365,7 @@ export class ProductsService {
 
     console.log('Found similar products:', similarProducts.length);
     return similarProducts;
-  }
+  } */
 
   async getProductReviews(productId: number): Promise<Review[]> {
     const product = await this.productsRepository.findOne({

@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsArray,
   IsNotEmpty,
+  IsOptional,
   IsDate,
 } from 'class-validator';
 
@@ -34,7 +35,8 @@ export class CreateProductDto {
 
   @IsDate()
   @Type(() => Date)
-  available_to: Date | null;
+  @IsOptional()
+  available_to?: Date | null;
 
   @IsArray()
   @IsNumber({}, { each: true })
