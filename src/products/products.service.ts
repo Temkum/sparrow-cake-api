@@ -34,6 +34,7 @@ export class ProductsService {
       searchTerm,
       sortBy = 'updated_at',
       sortDirection = 'DESC',
+      isActive,
     } = filter;
 
     // Ensure sortDirection is either ASC or DESC
@@ -61,26 +62,42 @@ export class ProductsService {
       );
     }
 
-    // Add more filter conditions as needed
-    if (filter.isActive !== undefined) {
+    // Add isActive filter if specified
+    if (isActive !== undefined) {
       query.andWhere('product.is_active = :isActive', {
         isActive: filter.isActive,
       });
     }
 
-    // Add availability range conditions to only show products within active date range
-    query.andWhere(
-      '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
-    );
-    query.andWhere(
-      '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
-    );
+    // Only apply availability filters if we're explicitly filtering for active products
+    // When isActive is undefined, we want to show all products (admin view)
+    // When isActive is true, we want to show only active products (public view)
+    if (isActive === true) {
+      query.andWhere(
+        '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
+      );
+      query.andWhere(
+        '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
+      );
+    }
 
     const [items, totalCount] = await query
       .orderBy(sortColumn, validatedSortDirection)
       .skip((page - 1) * limit)
       .take(limit)
       .getManyAndCount();
+
+    console.log('findAllWithPagination query result:', {
+      itemsCount: items.length,
+      totalCount,
+      isActiveFilter: isActive,
+      appliedFilters: {
+        searchTerm,
+        sortBy,
+        sortDirection: validatedSortDirection,
+      },
+    });
+
     return {
       items: items,
       totalCount,
@@ -125,6 +142,32 @@ export class ProductsService {
       .getMany();
   }
 
+  async findAllForAdmin(): Promise<Product[]> {
+    console.log(
+      'findAllForAdmin called - returning all products without filters',
+    );
+    const products = await this.productsRepository
+      .createQueryBuilder('product')
+      .leftJoinAndSelect('product.categories', 'categories')
+      .leftJoinAndSelect('product.reviews', 'reviews')
+      .orderBy('product.updated_at', 'DESC')
+      .getMany();
+
+    console.log('findAllForAdmin result:', {
+      totalProducts: products.length,
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        is_active: p.is_active,
+        categories: p.categories?.length || 0,
+        image_urls: p.image_urls?.length || 0,
+        updated_at: p.updated_at,
+      })),
+    });
+
+    return products;
+  }
+
   async findOne(id: number): Promise<Product> {
     const product = await this.productsRepository
       .createQueryBuilder('product')
@@ -141,13 +184,40 @@ export class ProductsService {
   }
 
   async create(productData: Partial<Product>): Promise<Product> {
+    console.log('ProductsService.create called with:', {
+      name: productData.name,
+      slug: productData.slug,
+      is_active: productData.is_active,
+      categories: productData.categories?.length || 0,
+      image_urls: productData.image_urls?.length || 0,
+    });
+
     // Ensure image_urls is always an array
     if (!productData.image_urls) {
       productData.image_urls = [];
     }
 
     const product = this.productsRepository.create(productData);
-    return this.productsRepository.save(product);
+    console.log('Product entity created, saving to database...');
+
+    const savedProduct = await this.productsRepository.save(product);
+    console.log('Product saved to database with ID:', savedProduct.id);
+
+    // Fetch the complete product with relations to return
+    const completeProduct = await this.productsRepository.findOne({
+      where: { id: savedProduct.id },
+      relations: ['categories', 'reviews'],
+    });
+
+    console.log('Complete product fetched:', {
+      id: completeProduct?.id,
+      name: completeProduct?.name,
+      is_active: completeProduct?.is_active,
+      categories: completeProduct?.categories?.length || 0,
+      image_urls: completeProduct?.image_urls?.length || 0,
+    });
+
+    return completeProduct;
   }
 
   async update(id: number, updateData: Partial<Product>): Promise<Product> {
@@ -173,7 +243,13 @@ export class ProductsService {
     });
 
     // Save the updated product with its relations
-    return this.productsRepository.save(product);
+    const savedProduct = await this.productsRepository.save(product);
+
+    // Fetch the complete updated product with relations to return
+    return this.productsRepository.findOne({
+      where: { id: savedProduct.id },
+      relations: ['categories', 'reviews'],
+    });
   }
 
   async remove(id: number): Promise<void> {
@@ -263,22 +339,54 @@ export class ProductsService {
     productId: number,
     limit: number = 6,
   ): Promise<Product[]> {
+    console.log('ProductsService.getSimilarProducts called with:', {
+      productId,
+      limit,
+    });
+
+    // Validate parameters
+    if (!productId || isNaN(productId) || productId <= 0) {
+      console.error('Invalid productId in service:', productId);
+      throw new Error('Invalid productId provided to service');
+    }
+
+    if (!limit || isNaN(limit) || limit <= 0) {
+      console.error('Invalid limit in service:', limit);
+      throw new Error('Invalid limit provided to service');
+    }
+
+    console.log('Parameters validated, proceeding with database query');
+
     const product = await this.productsRepository.findOne({
       where: { id: productId },
       relations: ['categories'],
     });
+
     if (!product) {
+      console.error('Product not found with ID:', productId);
       throw new NotFoundException(`Product with ID ${productId} not found`);
     }
+
+    console.log('Found product:', {
+      id: product.id,
+      name: product.name,
+      categories: product.categories?.length || 0,
+    });
+
     if (!product.categories || product.categories.length === 0) {
+      console.log('Product has no categories, returning empty array');
       return [];
     }
+
+    const categoryIds = product.categories.map((c) => c.id);
+    console.log('Category IDs for similar products query:', categoryIds);
+
     const similarProducts = await this.productsRepository
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.categories', 'categories')
       .leftJoinAndSelect('product.reviews', 'reviews')
       .where('product.categories IN (:...categoryIds)', {
-        categoryIds: product.categories.map((c) => c.id),
+        categoryIds: categoryIds,
       })
       .andWhere('product.id != :productId', { productId })
       .andWhere(
@@ -289,6 +397,8 @@ export class ProductsService {
       )
       .take(limit)
       .getMany();
+
+    console.log('Found similar products:', similarProducts.length);
     return similarProducts;
   }
 

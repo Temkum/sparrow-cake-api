@@ -20,7 +20,10 @@ export class UpdateProductDto extends PartialType(CreateProductDto) {
   is_active: boolean;
 
   @IsDateString()
-  availability: Date;
+  available_from: Date | null;
+
+  @IsDateString()
+  available_to: Date | null;
 
   @IsArray()
   @IsNumber({}, { each: true })
