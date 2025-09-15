@@ -13,22 +13,22 @@ export class CreateOfferDto {
   @IsString()
   name: string;
 
-  @IsEnum(DiscountType)
+  @IsEnum(DiscountType, { message: 'Please select a discount type' })
   discount_type: DiscountType; // Changed to match entity field name
 
-  @IsNumber()
+  @IsNumber({}, { message: 'Please enter a valid discount value' })
   discount_value: number;
 
-  @IsDateString()
+  @IsDateString({}, { message: 'Please enter a valid start time' })
   start_time: string | Date; // Removed boolean type
 
-  @IsDateString()
+  @IsDateString({}, { message: 'Please enter a valid end time' })
   end_time: string | Date; // Removed boolean type
 
   @IsOptional()
   @IsBoolean()
   is_active?: boolean;
 
-  @IsInt()
+  @IsInt({ message: 'Please select a product' })
   product_id: number; // Changed to match entity field name
 }
