@@ -158,30 +158,17 @@ export class OrdersService {
         .leftJoinAndSelect('order.customer', 'customer')
         .where('order.is_deleted = :isDeleted', { isDeleted: false });
 
-      console.log('Base query created with soft delete filter');
-
       // Apply search and filters using your existing utility
       OrderSearchBuilder.build(queryBuilder, query);
-      console.log('Search filters applied via OrderSearchBuilder');
 
       // Apply sorting using your existing utility
       OrderSearchBuilder.addSorting(queryBuilder, query);
-      console.log('Sorting applied via OrderSearchBuilder');
-
-      // Log the generated SQL for debugging (be careful in production)
-      if (process.env.NODE_ENV === 'development') {
-        console.log('Generated SQL:', queryBuilder.getSql());
-        console.log('SQL Parameters:', queryBuilder.getParameters());
-      }
 
       // Get total count before applying pagination
-      console.log('Getting total count...');
       const total = await queryBuilder.getCount();
-      console.log('Total records found:', total);
 
       // Validate that we have results or return early
       if (total === 0) {
-        console.log('No orders found matching criteria');
         return {
           data: [],
           meta: {
@@ -199,34 +186,7 @@ export class OrdersService {
       queryBuilder.skip(skip).take(limit);
 
       // Execute query with timing
-      const startTime = Date.now();
       const data = await queryBuilder.getMany();
-      const executionTime = Date.now() - startTime;
-
-      // Log summary of retrieved orders
-      if (data.length > 0) {
-        console.log(
-          'Order IDs retrieved:',
-          data.map((order) => order.id),
-        );
-        console.log(
-          'Order statuses:',
-          data.map((order) => order.status),
-        );
-
-        // Log first order details for inspection
-        const firstOrder = data[0];
-        console.log('First order sample:', {
-          id: firstOrder.id,
-          order_number: firstOrder.order_number,
-          status: firstOrder.status,
-          customer_id: firstOrder.customer_id,
-          customer_name: firstOrder.customer?.name,
-          created_at: firstOrder.created_at,
-          items_count: firstOrder.items?.length || 0,
-          total_amount: this.calculateOrderTotal(firstOrder),
-        });
-      }
 
       // Calculate pagination metadata
       const totalPages = Math.ceil(total / limit);
@@ -259,25 +219,6 @@ export class OrdersService {
           `Filtered out ${data.length - validOrders.length} invalid orders`,
         );
       }
-
-      // Log performance metrics
-      console.log('=== Performance Metrics ===');
-      console.log(
-        `Total execution time: ${Date.now() - (startTime - executionTime)}ms`,
-      );
-      console.log(`Query execution time: ${executionTime}ms`);
-      console.log(
-        `Average time per record: ${(executionTime / data.length).toFixed(2)}ms`,
-      );
-
-      console.log('=== FindAll Orders Response ===');
-      console.log('Response summary:', {
-        records_returned: validOrders.length,
-        total_available: total,
-        current_page: page,
-        total_pages: totalPages,
-        has_more: hasNextPage,
-      });
 
       return {
         data: validOrders,
@@ -457,13 +398,6 @@ export class OrdersService {
       if (!order.items || order.items.length === 0) {
         throw new BadRequestException('Order must contain at least one item');
       }
-
-      // Log the order object before saving
-      console.log('Updating order with data:', {
-        id: order.id,
-        status: order.status,
-        order_number: order.order_number,
-      });
 
       const updatedOrder = await this.orderRepository.save(order);
       return updatedOrder;
@@ -820,9 +754,6 @@ export class OrdersService {
     exportDto: ExportOrdersDto,
   ): Promise<{ data: Buffer; filename: string; contentType: string }> {
     try {
-      console.log('Export format:', format);
-      console.log('Export DTO:', JSON.stringify(exportDto, null, 2));
-
       // Build the query based on the filter
       const query = this.orderRepository
         .createQueryBuilder('order')

@@ -147,6 +147,7 @@ export class ProductsService {
       .leftJoinAndSelect('product.reviews', 'reviews')
       .where('product.id = :id', { id })
       .getOne();
+    console.info('single prod', product.categories);
 
     if (!product) {
       throw new NotFoundException(`Product with ID ${id} not found`);
@@ -160,12 +161,8 @@ export class ProductsService {
     if (!productData.image_urls) {
       productData.image_urls = [];
     }
-
     const product = this.productsRepository.create(productData);
-    console.log('Product entity created, saving to database...');
-
     const savedProduct = await this.productsRepository.save(product);
-    console.log('Product saved to database with ID:', savedProduct.id);
 
     // Fetch the complete product with relations to return
     const completeProduct = await this.productsRepository.findOne({
@@ -177,15 +174,6 @@ export class ProductsService {
   }
 
   async update(id: number, updateData: Partial<Product>): Promise<Product> {
-    console.log('ProductsService.update called with:', {
-      name: updateData.name,
-      slug: updateData.slug,
-      is_active: updateData.is_active,
-      available_from: updateData.available_from,
-      available_to: updateData.available_to,
-      categories: updateData.categories?.length || 0,
-      image_urls: updateData.image_urls?.length || 0,
-    });
     const product = await this.productsRepository
       .createQueryBuilder('product')
       .leftJoinAndSelect('product.categories', 'categories')
@@ -299,73 +287,6 @@ export class ProductsService {
     product.reviews = product.reviews?.filter((r) => !r.is_deleted) || [];
     return product;
   }
-
-  /* async getSimilarProducts(
-    productId: number,
-    limit: number = 6,
-  ): Promise<Product[]> {
-    console.log('ProductsService.getSimilarProducts called with:', {
-      productId,
-      limit,
-    });
-
-    // Validate parameters
-    if (!productId || isNaN(productId) || productId <= 0) {
-      console.error('Invalid productId in service:', productId);
-      throw new Error('Invalid productId provided to service');
-    }
-
-    if (!limit || isNaN(limit) || limit <= 0) {
-      console.error('Invalid limit in service:', limit);
-      throw new Error('Invalid limit provided to service');
-    }
-
-    console.log('Parameters validated, proceeding with database query');
-
-    const product = await this.productsRepository.findOne({
-      where: { id: productId },
-      relations: ['categories'],
-    });
-
-    if (!product) {
-      console.error('Product not found with ID:', productId);
-      throw new NotFoundException(`Product with ID ${productId} not found`);
-    }
-
-    console.log('Found product:', {
-      id: product.id,
-      name: product.name,
-      categories: product.categories?.length || 0,
-    });
-
-    if (!product.categories || product.categories.length === 0) {
-      console.log('Product has no categories, returning empty array');
-      return [];
-    }
-
-    const categoryIds = product.categories.map((c) => c.id);
-    console.log('Category IDs for similar products query:', categoryIds);
-
-    const similarProducts = await this.productsRepository
-      .createQueryBuilder('product')
-      .leftJoinAndSelect('product.categories', 'categories')
-      .leftJoinAndSelect('product.reviews', 'reviews')
-      .where('product.categories IN (:...categoryIds)', {
-        categoryIds: categoryIds,
-      })
-      .andWhere('product.id != :productId', { productId })
-      .andWhere(
-        '(product.available_from IS NULL OR product.available_from <= CURRENT_TIMESTAMP)',
-      )
-      .andWhere(
-        '(product.available_to IS NULL OR product.available_to >= CURRENT_TIMESTAMP)',
-      )
-      .take(limit)
-      .getMany();
-
-    console.log('Found similar products:', similarProducts.length);
-    return similarProducts;
-  } */
 
   async getProductReviews(productId: number): Promise<Review[]> {
     const product = await this.productsRepository.findOne({

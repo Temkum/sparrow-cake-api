@@ -48,8 +48,6 @@ export class ProductsController {
   @ApiQuery({ name: 'isActive', required: false, type: Boolean })
   @ApiResponse({ status: 200, description: 'Paginated list of products' })
   async findAll(@Query() filter: ProductFilterDto) {
-    console.log('findAll endpoint called with filter:', filter);
-
     const parsedFilter = {
       page: filter.page ?? 1,
       limit: filter.limit ?? 10,
@@ -58,17 +56,8 @@ export class ProductsController {
       sortDirection: filter.sortDirection ?? 'DESC',
       isActive: filter.isActive,
     };
-
-    console.log('Parsed filter:', parsedFilter);
-
     const result =
       await this.productsService.findAllWithPagination(parsedFilter);
-    console.log('findAll result:', {
-      itemsCount: result.items.length,
-      totalCount: result.totalCount,
-      currentPage: result.currentPage,
-      totalPages: result.totalPages,
-    });
 
     return result;
   }
@@ -81,7 +70,6 @@ export class ProductsController {
     type: [Product],
   })
   async getAllForAdmin(): Promise<Product[]> {
-    console.log('Admin getAllForAdmin endpoint called');
     return this.productsService.findAllForAdmin();
   }
 
@@ -126,8 +114,10 @@ export class ProductsController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: number): Promise<Product> {
-    return this.productsService.findOne(id);
+  async findOne(@Param('id') id: number): Promise<Product> {
+    const singleProduct = this.productsService.findOne(id);
+
+    return singleProduct;
   }
 
   @Post()
@@ -137,9 +127,6 @@ export class ProductsController {
     @UploadedFiles() images: Express.Multer.File[],
     @Body() rawData: any,
   ): Promise<Product> {
-    console.log('Product creation request received with raw data:', rawData);
-    console.log('Images received:', images?.length || 0);
-
     const normalize = (val: any) => (Array.isArray(val) ? val[0] : val);
 
     const productData: CreateProductDto = {
@@ -157,8 +144,6 @@ export class ProductsController {
       discount: Number(normalize(rawData.discount)),
       cost_per_unit: Number(normalize(rawData.costPerUnit)),
     };
-
-    console.log('Normalized product data:', productData);
 
     try {
       // Convert category IDs to actual Category entities
@@ -187,28 +172,8 @@ export class ProductsController {
         is_active: productData.is_active,
         cost_per_unit: productData.cost_per_unit,
       });
-
-      console.log('Creating product with data:', {
-        name: product.name,
-        slug: product.slug,
-        categories: categories.length,
-        imageUrls: imageUrls.length,
-        is_active: product.is_active,
-        available_from: product.available_from,
-        available_to: product.available_to,
-        price: product.price,
-        quantity: product.quantity,
-      });
-
       const createdProduct = await this.productsService.create(product);
-      console.log('Product created successfully with ID:', createdProduct.id);
-      console.log('Created product details:', {
-        id: createdProduct.id,
-        name: createdProduct.name,
-        is_active: createdProduct.is_active,
-        categories: createdProduct.categories?.length || 0,
-        image_urls: createdProduct.image_urls?.length || 0,
-      });
+
       return createdProduct;
     } catch (error) {
       console.error('Error creating product:', error);
@@ -284,17 +249,8 @@ export class ProductsController {
         categories: categories.length > 0 ? categories : undefined,
         image_urls: [...existingImages, ...uploadedImageUrls], // Only use explicitly provided existing images plus new uploads
       };
-
-      console.log('Updating product with data:', {
-        id,
-        name: updateData.name,
-        categories: categories.length,
-        imageUrls: updateData.image_urls?.length || 0,
-        is_active: updateData.is_active,
-      });
-
       const updatedProduct = await this.productsService.update(id, updateData);
-      console.log('Product updated successfully:', updatedProduct.id);
+
       return updatedProduct;
     } catch (error) {
       console.error('Error updating product:', error);
@@ -352,35 +308,6 @@ export class ProductsController {
     }
     return this.productsService.bulkDelete(body.ids);
   }
-
-  /*  @Get('similar')
-  @ApiQuery({ name: 'productId', required: true, type: Number })
-  @ApiQuery({ name: 'limit', required: false, type: Number })
-  async getSimilarProducts(
-    @Query('productId') productId: string,
-    @Query('limit') limit?: string,
-  ): Promise<Product[]> {
-    console.log('getSimilarProducts called with:', { productId, limit });
-
-    const parsedId = Number(productId);
-    console.log('parsedId:', parsedId, 'isNaN:', isNaN(parsedId));
-
-    if (isNaN(parsedId) || parsedId <= 0) {
-      console.error('Invalid productId:', productId, 'parsedId:', parsedId);
-      throw new BadRequestException('Invalid productId');
-    }
-
-    const parsedLimit = limit ? Number(limit) : 6;
-    console.log('parsedLimit:', parsedLimit, 'isNaN:', isNaN(parsedLimit));
-
-    if (isNaN(parsedLimit) || parsedLimit <= 0) {
-      console.error('Invalid limit:', limit, 'parsedLimit:', parsedLimit);
-      throw new BadRequestException('Invalid limit');
-    }
-
-    console.log('Calling service with:', { parsedId, parsedLimit });
-    return this.productsService.getSimilarProducts(parsedId, parsedLimit);
-  } */
 
   @Get('product-reviews')
   @ApiQuery({ name: 'productId', required: true, type: Number })
