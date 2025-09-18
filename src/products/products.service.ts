@@ -147,7 +147,6 @@ export class ProductsService {
       .leftJoinAndSelect('product.reviews', 'reviews')
       .where('product.id = :id', { id })
       .getOne();
-    console.info('single prod', product.categories);
 
     if (!product) {
       throw new NotFoundException(`Product with ID ${id} not found`);
