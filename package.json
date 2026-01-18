@@ -142,5 +142,13 @@
   "engines": {
     "node": ">=18.0.0",
     "pnpm": ">=8.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "jwa": "^2.0.1",
+      "buffer-equal-constant-time": "^1.0.1",
+      "jsonwebtoken": "^9.0.2",
+      "jws": "^4.0.1"
+    }
   }
 }

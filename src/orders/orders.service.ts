@@ -684,7 +684,8 @@ export class OrdersService {
       });
     });
 
-    return (await workbook.xlsx.writeBuffer()) as Buffer;
+    const buffer = await workbook.xlsx.writeBuffer();
+    return Buffer.from(buffer);
   }
 
   private async generatePdfExport(orders: Order[]): Promise<Buffer> {
