@@ -1,3 +1,15 @@
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+
+COPY . .
+RUN pnpm build
+
 FROM node:20-alpine
 
 WORKDIR /app
@@ -9,11 +21,6 @@ COPY --from=builder /app/package.json /app/pnpm-lock.yaml ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY ormconfig.js environment.js ./
-
-# Rebuild native deps safely (bcrypt)
-RUN apk add --no-cache python3 make g++ \
-    && pnpm rebuild bcrypt \
-    && apk del python3 make g++
 
 USER node
 
