@@ -20,7 +20,7 @@ RUN corepack enable && corepack prepare pnpm@latest --activate
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml ./
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
-COPY ormconfig.js environment.js ./
+# COPY ormconfig.js environment.js ./
 
 USER node
 
