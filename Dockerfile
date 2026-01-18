@@ -17,10 +17,10 @@ RUN apk add --no-cache python3 make g++ && \
 
 USER node
 
-ENV NODE_ENV=production PORT=3000
+ENV NODE_ENV=production
 
-EXPOSE 3000
+EXPOSE 10000
 
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:3000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:10000/health || exit 1
 
 CMD ["node", "dist/main.js"]
