@@ -1,57 +1,33 @@
-# Stage 1: Dependencies
-FROM node:18-alpine AS deps
+FROM node:20-alpine AS builder
+
 WORKDIR /app
 
-# Install build dependencies and pnpm
-RUN apk add --no-cache python3 make g++ git \
-    && npm install -g pnpm@latest
+RUN corepack enable && corepack prepare pnpm@latest --activate
 
-# Copy package files
 COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 
-# Install dependencies with specific options for production
-RUN pnpm install --frozen-lockfile --prod=false
-
-# Stage 2: Builder
-FROM node:18-alpine AS builder
-WORKDIR /app
-
-# Copy dependencies and source
-COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+RUN pnpm build
 
-# Build application
-RUN pnpm run build
+FROM node:20-alpine
 
-# Stage 3: Production
-FROM node:18-alpine
 WORKDIR /app
 
-# Install production dependencies
-RUN apk add --no-cache libstdc++ libgcc
+RUN corepack enable && corepack prepare pnpm@latest --activate
 
-# Copy package files and install only production dependencies
-COPY package.json pnpm-lock.yaml ./
-RUN npm install -g pnpm@latest && \
-    pnpm install --frozen-lockfile --prod
-
-# Copy built application and config files
+COPY --from=builder /app/package.json /app/pnpm-lock.yaml ./
 COPY --from=builder /app/dist ./dist
-COPY ormconfig.js environment.js ./
+# COPY ormconfig.js environment.js ./
 
-# Create non-root user
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
-USER appuser
+RUN pnpm install --prod --frozen-lockfile
 
-# Set environment variables
-ENV NODE_ENV=production
-ENV PORT=3000
+USER node
 
-# Expose port
-EXPOSE 3000
+ENV NODE_ENV=production PORT=10000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s \
-    CMD wget -q --spider http://localhost:3000/health || exit 1
+EXPOSE 10000
+
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:10000/health || exit 1
 
 CMD ["node", "dist/main.js"]
