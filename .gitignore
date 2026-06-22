@@ -67,3 +67,6 @@ render-neon.txt
 
 docs/render-neon.txt
 docs/Todo.md
+
+# Firebase service account key (sensitive credentials)
+serviceAccountKey.json
